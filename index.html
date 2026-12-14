@@ -1,0 +1,4324 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sala Técnica: Missão Porcentagem</title>
+  <meta name="description" content="Jogo educacional interativo em 3D para alunos do 4º e 5º anos do Ensino Fundamental aprenderem frações e porcentagens (BNCC EF05MA06) calibrando tanques de energia." />
+  <meta property="og:title" content="Sala Técnica: Missão Porcentagem" />
+  <meta property="og:description" content="Jogo educacional interativo em 3D para alunos do 4º e 5º anos do Ensino Fundamental aprenderem frações e porcentagens (BNCC EF05MA06) calibrando tanques de energia." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-deep: #10203a;
+      --surface-card: rgba(255, 255, 255, 0.96);
+      --surface-soft: #f1f5f9;
+      --surface-topbar: rgba(15, 28, 52, 0.94);
+      --border-card: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #475569;
+      --accent-blue: #1d4ed8;
+      --accent-blue-hover: #1e40af;
+      --accent-cyan: #0284c7;
+      --accent-emerald: #047857;
+      --accent-emerald-bg: #ecfdf5;
+      --accent-emerald-border: #6ee7b7;
+      --accent-amber: #b45309;
+      --accent-amber-bg: #fffbeb;
+      --accent-amber-border: #fcd34d;
+      --accent-coral: #dc2626;
+      --accent-coral-bg: #fef2f2;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      touch-action: manipulation;
+    }
+
+    /* Fullscreen 3D Canvas Container */
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      overflow: hidden;
+    }
+
+    #scene-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* WebGL Fallback */
+    #webgl-fallback {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, #172e54 0%, #0f1d36 100%);
+      color: #f8fafc;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #webgl-fallback.visible {
+      display: flex;
+    }
+
+    /* Focus rings for keyboard & Chromebook accessibility */
+    button:focus-visible,
+    input:focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: 2px;
+    }
+
+    /* HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top Bar — clean, single-row, high contrast */
+    .top-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 10px 20px;
+      background: var(--surface-topbar);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f8fafc;
+      min-height: 56px;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: clamp(1rem, 1.6vw, 1.28rem);
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .top-progress {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .top-progress .sep {
+      color: #64748b;
+    }
+
+    .top-progress strong {
+      color: #38bdf8;
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .top-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(30, 58, 95, 0.92);
+      color: #ffffff;
+      font-family: var(--font-body);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.16s var(--ease-out), background-color 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
+    }
+
+    .top-btn:hover {
+      background: #2563eb;
+      border-color: #60a5fa;
+      transform: translateY(-1px);
+    }
+
+    .top-btn:active {
+      transform: translateY(0);
+    }
+
+    .top-btn.speaking {
+      background: #0284c7;
+      border-color: #7dd3fc;
+    }
+
+    .top-btn.muted {
+      background: rgba(51, 65, 85, 0.9);
+      color: #cbd5e1;
+    }
+
+    /* Overlay Modal Container (Start & Victory) */
+    .center-overlay {
+      position: fixed;
+      inset: 56px 0 0 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: none;
+    }
+
+    .center-overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      pointer-events: auto;
+      width: min(680px, 95vw);
+      max-height: calc(100vh - 84px);
+      overflow-y: auto;
+      background: var(--surface-card);
+      border: 2px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 24px 48px rgba(10, 20, 40, 0.45);
+      padding: 28px 30px;
+      color: var(--text-primary);
+      animation: cardEnter 0.28s var(--ease-out) both;
+    }
+
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.98);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .modal-kicker {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.65rem, 3vw, 2.25rem);
+      font-weight: 800;
+      line-height: 1.15;
+      color: var(--text-primary);
+      text-wrap: balance;
+      margin-bottom: 8px;
+    }
+
+    .modal-subtitle {
+      font-size: 1.02rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      margin-bottom: 20px;
+    }
+
+    /* Form field for optional student name */
+    .field-group {
+      margin-bottom: 20px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border-card);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      font-weight: 600;
+      transition: border-color 0.16s var(--ease-out);
+    }
+
+    .text-input:focus {
+      border-color: var(--accent-blue);
+      outline: none;
+    }
+
+    /* Level Selector Grid */
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .level-card {
+      text-align: left;
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-card);
+      background: var(--surface-soft);
+      cursor: pointer;
+      transition: transform 0.16s var(--ease-out), border-color 0.16s var(--ease-out), background-color 0.16s var(--ease-out);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .level-card:hover {
+      border-color: #60a5fa;
+      transform: translateY(-2px);
+    }
+
+    .level-card.selected {
+      background: #eff6ff;
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .level-card-title {
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .level-card-meta {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--accent-blue);
+    }
+
+    .level-card-desc {
+      font-size: 0.9rem;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 52px;
+      padding: 12px 26px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: var(--accent-blue);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(29, 78, 216, 0.3);
+      transition: transform 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-blue-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-success {
+      background: var(--accent-emerald);
+      box-shadow: 0 4px 12px rgba(4, 120, 87, 0.3);
+    }
+
+    .btn-success:hover {
+      background: #065f46;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-card);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s var(--ease-out), border-color 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent-blue);
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+
+    .btn-hint {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 2px solid #f59e0b;
+      background: #fef3c7;
+      color: #78350f;
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+    }
+
+    .btn-hint:hover {
+      background: #fde68a;
+      transform: translateY(-1px);
+    }
+
+    /* Bottom Unified Control Dock (Gameplay HUD) */
+    .dock-wrapper {
+      pointer-events: none;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 14px 14px 14px;
+      transition: transform 0.28s var(--ease-out);
+    }
+
+    .dock-wrapper.hidden {
+      display: none;
+    }
+
+    .dock-wrapper.collapsed {
+      transform: translateY(calc(100% - 44px));
+    }
+
+    .dock-toggle {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 5px 16px;
+      border-radius: 12px 12px 0 0;
+      border: 2px solid var(--border-card);
+      border-bottom: none;
+      background: var(--surface-card);
+      color: var(--text-secondary);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dock-toggle:hover {
+      color: var(--accent-blue);
+    }
+
+    .mission-dock {
+      pointer-events: auto;
+      width: min(940px, 96vw);
+      background: var(--surface-card);
+      border: 2px solid var(--border-card);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 16px 40px rgba(10, 20, 40, 0.42);
+      padding: 16px 22px 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .dock-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .dock-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .dock-meta .meta-strong {
+      color: var(--accent-blue);
+      font-weight: 800;
+    }
+
+    .dock-meta .meta-sep {
+      color: #94a3b8;
+    }
+
+    .dock-tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-listen-inline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 2px solid #bae6fd;
+      background: #e0f2fe;
+      color: #0369a1;
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s var(--ease-out), background-color 0.15s var(--ease-out);
+    }
+
+    .btn-listen-inline:hover {
+      background: #bae6fd;
+      transform: translateY(-1px);
+    }
+
+    .mission-prompt {
+      font-size: clamp(1.04rem, 1.75vw, 1.24rem);
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--text-primary);
+    }
+
+    .mission-prompt strong {
+      color: var(--accent-blue);
+      font-weight: 800;
+    }
+
+    /* Engineer Hint Box with Visual Fraction Bar */
+    .hint-box {
+      display: none;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--accent-amber-bg);
+      border: 2px solid var(--accent-amber-border);
+      color: #78350f;
+      gap: 10px;
+      flex-direction: column;
+    }
+
+    .hint-box.visible {
+      display: flex;
+    }
+
+    .hint-text {
+      font-size: 0.96rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .fraction-visual {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .fraction-bar {
+      display: flex;
+      flex: 1;
+      min-width: 180px;
+      max-width: 360px;
+      height: 24px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid #b45309;
+      background: #ffffff;
+    }
+
+    .fraction-seg {
+      flex: 1;
+      border-right: 1px solid rgba(180, 83, 9, 0.45);
+      background: #fef9c3;
+    }
+
+    .fraction-seg:last-child {
+      border-right: none;
+    }
+
+    .fraction-seg.filled {
+      background: #f59e0b;
+    }
+
+    .fraction-caption {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: #92400e;
+    }
+
+    /* Calibration Controls (Mechanic 1) */
+    .calibrate-area {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 10px 16px;
+    }
+
+    .meter-readout {
+      font-family: var(--font-display);
+      font-size: clamp(1.15rem, 2vw, 1.45rem);
+      font-weight: 800;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .meter-readout .meter-max {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+
+    .meter-bar-track {
+      flex: 1;
+      min-width: 160px;
+      height: 18px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .meter-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #ef4444;
+      transition: width 0.2s var(--ease-out), background-color 0.25s ease;
+    }
+
+    .meter-status-text {
+      font-size: 0.88rem;
+      font-weight: 800;
+      min-width: 112px;
+      text-align: right;
+    }
+
+    .calibrate-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .step-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-step {
+      min-width: 68px;
+      min-height: 52px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 1.15rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s var(--ease-out), background-color 0.12s var(--ease-out), border-color 0.12s var(--ease-out);
+    }
+
+    .btn-step.minus {
+      border-color: #fca5a5;
+      background: #fff5f5;
+      color: #991b1b;
+    }
+
+    .btn-step.minus:hover:not(:disabled) {
+      background: #fee2e2;
+      border-color: #dc2626;
+      transform: translateY(-2px);
+    }
+
+    .btn-step.plus {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1e3a8a;
+    }
+
+    .btn-step.plus:hover:not(:disabled) {
+      background: #dbeafe;
+      border-color: #2563eb;
+      transform: translateY(-2px);
+    }
+
+    .btn-step:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn-step:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Choice & Equivalence Options (Mechanics 2 & 3) */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .option-btn {
+      min-height: 60px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 2px solid #93c5fd;
+      background: #f8fafc;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-size: clamp(1.08rem, 1.8vw, 1.35rem);
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      transition: transform 0.15s var(--ease-out), background-color 0.15s var(--ease-out), border-color 0.15s var(--ease-out);
+    }
+
+    .option-btn:hover:not(:disabled) {
+      background: #eff6ff;
+      border-color: var(--accent-blue);
+      transform: translateY(-2px);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .option-btn.correct {
+      background: var(--accent-emerald-bg);
+      border-color: var(--accent-emerald);
+      color: #065f46;
+    }
+
+    .option-btn.wrong {
+      background: var(--accent-coral-bg);
+      border-color: var(--accent-coral);
+      color: #991b1b;
+    }
+
+    .option-btn:disabled {
+      cursor: default;
+    }
+
+    /* Feedback Banner */
+    .feedback-row {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      border: 2px solid transparent;
+      flex-wrap: wrap;
+    }
+
+    .feedback-row.visible {
+      display: flex;
+    }
+
+    .feedback-row.success {
+      background: var(--accent-emerald-bg);
+      border-color: var(--accent-emerald-border);
+      color: #064e3b;
+    }
+
+    .feedback-row.retry {
+      background: var(--accent-amber-bg);
+      border-color: var(--accent-amber-border);
+      color: #78350f;
+    }
+
+    .feedback-message {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.4;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    /* Victory Screen */
+    .victory-stars {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin: 14px 0 18px 0;
+    }
+
+    .star-icon {
+      width: 58px;
+      height: 58px;
+      transition: transform 0.35s var(--ease-out);
+    }
+
+    .star-icon.earned {
+      color: #eab308;
+      filter: drop-shadow(0 4px 10px rgba(234, 179, 8, 0.45));
+      transform: scale(1.06);
+    }
+
+    .star-icon.empty {
+      color: #cbd5e1;
+    }
+
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0 24px 0;
+    }
+
+    .stat-box {
+      padding: 14px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      border: 1px solid var(--border-card);
+      text-align: center;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .victory-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    /* Reduced motion accessibility */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Responsive adjustments for Chromebooks & Tablets */
+    @media (max-width: 820px) {
+      .top-bar {
+        padding: 8px 12px;
+        gap: 8px;
+      }
+      .top-progress {
+        font-size: 0.84rem;
+      }
+      .top-btn span.btn-text-hide-sm {
+        display: none;
+      }
+      .level-grid {
+        grid-template-columns: 1fr;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+      .mission-dock {
+        padding: 12px 14px 14px 14px;
+        gap: 10px;
+      }
+      .victory-stats {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 740px) {
+      .modal-card {
+        padding: 20px 22px;
+      }
+      .mission-dock {
+        padding: 12px 18px;
+        gap: 8px;
+      }
+      .mission-prompt {
+        font-size: 1.02rem;
+      }
+      .btn-step, .option-btn {
+        min-height: 46px;
+      }
+    }
+
+    /* Achievements & Collectible Emblems Panel */
+    .achievements-modal-card {
+      width: min(820px, 95vw);
+      max-height: calc(100vh - 82px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .achievements-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .achievements-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      margin-top: 4px;
+    }
+
+    .achievements-summary strong {
+      color: var(--accent-blue);
+      font-family: var(--font-mono);
+    }
+
+    .achievements-summary .sep {
+      color: #94a3b8;
+    }
+
+    .achievements-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badges-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .badge-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-card);
+      background: var(--surface-soft);
+      transition: transform 0.16s var(--ease-out), border-color 0.16s var(--ease-out);
+    }
+
+    .badge-card.unlocked {
+      background: #ffffff;
+      border-color: #60a5fa;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+    }
+
+    .badge-card.locked {
+      opacity: 0.86;
+    }
+
+    .badge-medallion {
+      width: 62px;
+      height: 62px;
+      flex-shrink: 0;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #cbd5e1;
+      background: #e2e8f0;
+    }
+
+    .badge-card.unlocked .badge-medallion {
+      border-color: rgba(15, 23, 42, 0.14);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    }
+
+    .badge-card.locked .badge-medallion svg {
+      filter: grayscale(1);
+      opacity: 0.45;
+    }
+
+    .badge-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .badge-top-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .badge-state-text {
+      font-size: 0.78rem;
+      font-weight: 800;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge-state-text.earned {
+      color: var(--accent-emerald);
+    }
+
+    .badge-state-text.pending {
+      color: var(--text-muted);
+    }
+
+    .badge-desc {
+      font-size: 0.86rem;
+      line-height: 1.35;
+      color: var(--text-secondary);
+    }
+
+    .badge-progress-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .badge-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #2563eb;
+      transition: width 0.25s var(--ease-out);
+    }
+
+    .badge-card.unlocked .badge-progress-fill {
+      background: #059669;
+    }
+
+    .achievements-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .btn-reset-badges {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      font-family: var(--font-body);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-reset-badges:hover {
+      border-color: #dc2626;
+      color: #b91c1c;
+      background: #fef2f2;
+    }
+
+    .btn-reset-badges.confirming {
+      border-color: #dc2626;
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    /* Non-blocking Achievement Unlock Toast */
+    .achievement-toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translate(-50%, -22px);
+      z-index: 40;
+      pointer-events: none;
+      opacity: 0;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: min(360px, 92vw);
+      max-width: min(480px, 94vw);
+      padding: 12px 18px;
+      border-radius: var(--radius-md);
+      background: rgba(15, 28, 52, 0.97);
+      border: 2px solid #facc15;
+      box-shadow: 0 14px 34px rgba(10, 20, 40, 0.5);
+      color: #ffffff;
+      cursor: pointer;
+      transition: opacity 0.25s var(--ease-out), transform 0.28s var(--ease-out);
+    }
+
+    .achievement-toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      pointer-events: auto;
+    }
+
+    .toast-emblem {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .toast-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      text-align: left;
+    }
+
+    .toast-kicker {
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #facc15;
+    }
+
+    .toast-title {
+      font-family: var(--font-display);
+      font-size: 1.06rem;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    @media (max-width: 720px) {
+      .badges-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Viewport Container -->
+  <div id="scene-container" aria-label="Cenário 3D da Sala Técnica de Controle com quatro tanques de energia e bancada interativa"></div>
+
+  <!-- WebGL Fallback -->
+  <div id="webgl-fallback" role="alert">
+    <div>
+      <h1 style="font-family: var(--font-display); font-size: 1.8rem; margin-bottom: 10px;">Sala Técnica: Missão Porcentagem</h1>
+      <p style="max-width: 460px; line-height: 1.5; color: #cbd5e1;">
+        O seu navegador não conseguiu iniciar o cenário 3D (WebGL). Você ainda pode jogar as missões de porcentagem normalmente!
+      </p>
+    </div>
+  </div>
+
+  <!-- HUD Overlay Layer -->
+  <div id="hud-layer">
+    <!-- Top Bar -->
+    <header class="top-bar">
+      <div class="brand-title">Sala Técnica: Missão Porcentagem</div>
+
+      <div id="top-progress" class="top-progress" style="visibility: hidden;">
+        <span id="hud-level-label">4º Ano</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>Missão <strong id="hud-mission-num">1</strong> de <strong>8</strong></span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span>Acertos: <strong id="hud-score-num">0</strong></span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-open-achievements" class="top-btn" type="button" title="Abrir painel de conquistas e emblemas">
+          <span aria-hidden="true">🏅</span>
+          <span>Conquistas <span id="top-badges-count">(0/8)</span></span>
+        </button>
+        <button id="btn-top-speak" class="top-btn" type="button" title="Ouvir enunciado em áudio">
+          <span aria-hidden="true">🔊</span>
+          <span class="btn-text-hide-sm">Ouvir Missão</span>
+        </button>
+        <button id="btn-toggle-sfx" class="top-btn" type="button" aria-pressed="false" title="Ligar ou desligar efeitos sonoros">
+          <span id="sfx-icon" aria-hidden="true">🔔</span>
+          <span class="btn-text-hide-sm" id="sfx-label">Sons: Ligado</span>
+        </button>
+        <button id="btn-home" class="top-btn" type="button" style="display: none;" title="Voltar para a tela inicial">
+          <span>Início</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bottom Unified Gameplay Dock -->
+    <section id="gameplay-dock-wrapper" class="dock-wrapper hidden" aria-label="Painel da Missão">
+      <button id="btn-collapse-dock" class="dock-toggle" type="button" aria-expanded="true">
+        <span id="collapse-label">▾ Esconder Painel</span>
+      </button>
+
+      <div class="mission-dock">
+        <div class="dock-header">
+          <div class="dock-meta">
+            <span id="mission-type-label" class="meta-strong">Calibração de Tanque</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="mission-tank-label">Tanque Principal T-01</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="mission-student-label">Engenheiro(a)</span>
+          </div>
+
+          <div class="dock-tools">
+            <button id="btn-hint" class="btn-hint" type="button" aria-expanded="false">
+              <span aria-hidden="true">💡</span>
+              <span>Dica do Engenheiro</span>
+            </button>
+            <button id="btn-dock-speak" class="btn-listen-inline" type="button">
+              <span aria-hidden="true">🔊</span>
+              <span>Ouvir</span>
+            </button>
+          </div>
+        </div>
+
+        <p id="mission-prompt" class="mission-prompt"></p>
+
+        <!-- Visual Engineer Hint -->
+        <div id="hint-box" class="hint-box" role="note" aria-live="polite">
+          <div id="hint-text" class="hint-text"></div>
+          <div id="fraction-visual" class="fraction-visual"></div>
+        </div>
+
+        <!-- Mechanic 1: 3D Tank Calibration -->
+        <div id="calibrate-area" class="calibrate-area" style="display: none;">
+          <div class="meter-row">
+            <div class="meter-readout">
+              <span id="cal-current-val">0</span>
+              <span id="cal-unit">L</span>
+              <span class="meter-max">de <span id="cal-total-val">100</span> <span id="cal-unit-max">L</span></span>
+            </div>
+            <div class="meter-bar-track" aria-hidden="true">
+              <div id="cal-bar-fill" class="meter-bar-fill"></div>
+            </div>
+            <div id="cal-status-text" class="meter-status-text" style="color: #dc2626;">Nível Baixo</div>
+          </div>
+
+          <div class="calibrate-buttons">
+            <div id="step-buttons-group" class="step-group"></div>
+            <button id="btn-confirm-level" class="btn-primary btn-success" type="button">
+              Confirmar Nível
+            </button>
+          </div>
+        </div>
+
+        <!-- Mechanics 2 & 3: Multiple Choice & Equivalence -->
+        <div id="options-grid" class="options-grid" style="display: none;"></div>
+
+        <!-- Feedback Banner -->
+        <div id="feedback-row" class="feedback-row" role="status" aria-live="polite">
+          <div id="feedback-message" class="feedback-message"></div>
+          <button id="btn-next-mission" class="btn-primary" type="button" style="display: none;">
+            Próxima Missão →
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-overlay" class="center-overlay">
+    <main class="modal-card" aria-labelledby="start-title">
+      <div class="modal-kicker">Matemática · 4º e 5º Ano (BNCC EF05MA06)</div>
+      <h1 id="start-title" class="modal-title">Sala Técnica: Missão Porcentagem</h1>
+      <p class="modal-subtitle">
+        Bem-vindo à central de energia! Calibre os 4 tanques luminosos, faça o roteamento correto e conecte frações com porcentagens para estabilizar toda a sala técnica.
+      </p>
+
+      <div class="field-group">
+        <label for="student-name-input" class="field-label">Seu nome (opcional):</label>
+        <input
+          id="student-name-input"
+          class="text-input"
+          type="text"
+          maxlength="28"
+          placeholder="Ex.: Sofia, Lucas, Ana..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="field-label" style="margin-bottom: 10px;">Escolha o seu ano e nível de desafio:</div>
+      <div class="level-grid" role="radiogroup" aria-label="Seleção de nível">
+        <button id="level-btn-1" class="level-card selected" type="button" role="radio" aria-checked="true">
+          <div class="level-card-title">Nível 1 — 4º Ano</div>
+          <div class="level-card-meta">100%, 50% e 10%</div>
+          <div class="level-card-desc">
+            Descubra o inteiro, a metade e a décima parte usando números redondos e fáceis (10, 20, 40, 60, 100, 200).
+          </div>
+        </button>
+
+        <button id="level-btn-2" class="level-card" type="button" role="radio" aria-checked="false">
+          <div class="level-card-title">Nível 2 — 5º Ano</div>
+          <div class="level-card-meta">10%, 25%, 50%, 75% e 100%</div>
+          <div class="level-card-desc">
+            Pratique as 5 porcentagens notáveis da BNCC com múltiplos exatos de 4 e 10 (20, 40, 80, 100, 120, 200, 400).
+          </div>
+        </button>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-start-listen" class="btn-secondary" type="button">
+          <span aria-hidden="true">🔊</span>
+          <span>Ouvir Boas-Vindas</span>
+        </button>
+        <button id="btn-start-game" class="btn-primary" type="button">
+          Começar Missão (8 Desafios) →
+        </button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Victory Screen Overlay -->
+  <div id="victory-overlay" class="center-overlay hidden">
+    <section class="modal-card" style="text-align: center;" aria-labelledby="victory-title">
+      <div class="modal-kicker" id="victory-level-kicker">Sala Técnica Estabilizada</div>
+      <h2 id="victory-title" class="modal-title">Missão Cumprida!</h2>
+      <p id="victory-subtitle" class="modal-subtitle"></p>
+
+      <div id="victory-stars" class="victory-stars" aria-label="Estrelas conquistadas"></div>
+
+      <div class="victory-stats">
+        <div class="stat-box">
+          <div id="stat-completed" class="stat-value">8 / 8</div>
+          <div class="stat-label">Missões Concluídas</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-first-try" class="stat-value">8 / 8</div>
+          <div class="stat-label">Acertos de Primeira</div>
+        </div>
+        <div class="stat-box">
+          <div id="stat-stars-text" class="stat-value">3 Estrelas</div>
+          <div class="stat-label">Classificação Final</div>
+        </div>
+      </div>
+
+      <div class="victory-actions">
+        <button id="btn-victory-listen" class="btn-secondary" type="button">
+          <span aria-hidden="true">🔊</span>
+          <span>Ouvir Resultado</span>
+        </button>
+        <button id="btn-victory-badges" class="btn-secondary" type="button">
+          <span aria-hidden="true">🏅</span>
+          <span>Ver Conquistas</span>
+        </button>
+        <button id="btn-change-level" class="btn-secondary" type="button">
+          Trocar de Nível
+        </button>
+        <button id="btn-play-again" class="btn-primary btn-success" type="button">
+          Jogar Novamente
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Achievements & Collectible Emblems Modal -->
+  <div id="achievements-overlay" class="center-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="achievements-title">
+    <section class="modal-card achievements-modal-card">
+      <div class="achievements-header">
+        <div>
+          <div class="modal-kicker">Coleção do Engenheiro</div>
+          <h2 id="achievements-title" class="modal-title" style="margin-bottom: 2px;">Conquistas e Emblemas</h2>
+          <div class="achievements-summary">
+            <span>Desbloqueados: <strong id="ach-unlocked-count">0 / 8</strong></span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span>Missões acertadas: <strong id="ach-total-hits">0</strong></span>
+            <span class="sep" aria-hidden="true">·</span>
+            <span>Melhor sequência: <strong id="ach-best-streak">0</strong></span>
+          </div>
+        </div>
+        <div class="achievements-header-actions">
+          <button id="btn-ach-listen" class="btn-listen-inline" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir</span>
+          </button>
+          <button id="btn-close-achievements" class="btn-secondary" type="button" style="min-height: 42px; padding: 8px 16px;">
+            Fechar
+          </button>
+        </div>
+      </div>
+
+      <div id="badges-grid" class="badges-grid"></div>
+
+      <div class="achievements-footer">
+        <button id="btn-reset-badges" class="btn-reset-badges" type="button">
+          Zerar Conquistas
+        </button>
+        <button id="btn-close-achievements-bottom" class="btn-primary" type="button" style="min-height: 44px; padding: 10px 22px; font-size: 0.98rem;">
+          Continuar
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Live Achievement Unlock Toast -->
+  <button id="achievement-toast" class="achievement-toast" type="button" aria-live="polite" title="Abrir painel de conquistas">
+    <div id="toast-emblem" class="toast-emblem"></div>
+    <div class="toast-text">
+      <div class="toast-kicker">Novo Emblema Desbloqueado!</div>
+      <div id="toast-title" class="toast-title">Primeira Faísca</div>
+    </div>
+  </button>
+
+  <script>
+  (async function bootstrapApp() {
+    let THREE;
+    try {
+      THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+    } catch {
+      try {
+        THREE = await import('https://unpkg.com/three@0.170.0/build/three.module.js');
+      } catch {
+        document.getElementById('webgl-fallback').classList.add('visible');
+        return;
+      }
+    }
+
+    function createStudioEnvironmentScene() {
+      const envScene = new THREE.Scene();
+      const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9, side: THREE.BackSide });
+      const roomBox = new THREE.Mesh(boxGeo, wallMat);
+      roomBox.scale.set(16, 12, 16);
+      envScene.add(roomBox);
+
+      const lightPanels = [
+        { pos: [0, 5.5, 0], scale: [10, 0.2, 8], color: 0xffffff, intensity: 2.2 },
+        { pos: [-7, 2.5, 2], scale: [0.2, 5, 8], color: 0xbbe6ff, intensity: 1.5 },
+        { pos: [7, 2.5, 2], scale: [0.2, 5, 8], color: 0xfff3d6, intensity: 1.6 },
+        { pos: [0, 2.5, -7], scale: [10, 4, 0.2], color: 0x7dd3fc, intensity: 1.2 }
+      ];
+      lightPanels.forEach(p => {
+        const panel = new THREE.Mesh(
+          boxGeo,
+          new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color).multiplyScalar(p.intensity) })
+        );
+        panel.position.set(p.pos[0], p.pos[1], p.pos[2]);
+        panel.scale.set(p.scale[0], p.scale[1], p.scale[2]);
+        envScene.add(panel);
+      });
+      return envScene;
+    }
+
+    /* =========================================================================
+       1. AUDIO ENGINE (Web Audio API Synthesized SFX + Web Speech API pt-BR)
+       ========================================================================= */
+    const AudioEngine = (() => {
+      let ctx = null;
+      let sfxEnabled = true;
+      let preferredVoice = null;
+
+      function ensureContext() {
+        if (!sfxEnabled) return null;
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          ctx = new AudioCtx();
+        }
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'sine', volume = 0.14, delay = 0, endFreq = null) {
+        const audio = ensureContext();
+        if (!audio) return;
+        const now = audio.currentTime + delay;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      function playBrassNote(freq, duration, volume = 0.11, delay = 0, dest = null) {
+        const audio = ensureContext();
+        if (!audio) return;
+        const target = dest || audio.destination;
+        const now = audio.currentTime + delay;
+
+        const filter = audio.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.setValueAtTime(1.8, now);
+        filter.frequency.setValueAtTime(Math.min(700, freq * 1.4), now);
+        filter.frequency.exponentialRampToValueAtTime(Math.min(3400, freq * 5.2), now + 0.045);
+        filter.frequency.exponentialRampToValueAtTime(Math.min(2000, freq * 3.0), now + duration);
+
+        const gain = audio.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.025);
+        gain.gain.setValueAtTime(volume * 0.85, now + Math.max(0.03, duration * 0.72));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        // Two slightly detuned oscillators for rich brass ensemble warmth
+        const osc1 = audio.createOscillator();
+        const osc2 = audio.createOscillator();
+        osc1.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(freq, now);
+        osc2.frequency.setValueAtTime(freq * 1.004, now);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(gain);
+        gain.connect(target);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + duration + 0.04);
+        osc2.stop(now + duration + 0.04);
+      }
+
+      function playTimpani(freq, duration, volume = 0.2, delay = 0, dest = null) {
+        const audio = ensureContext();
+        if (!audio) return;
+        const target = dest || audio.destination;
+        const now = audio.currentTime + delay;
+
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq * 1.45, now);
+        osc.frequency.exponentialRampToValueAtTime(freq, now + 0.07);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.92, now + duration);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(target);
+        osc.start(now);
+        osc.stop(now + duration + 0.03);
+      }
+
+      function playCymbalShimmer(duration, volume = 0.055, delay = 0, dest = null) {
+        const audio = ensureContext();
+        if (!audio) return;
+        const target = dest || audio.destination;
+        const now = audio.currentTime + delay;
+        const sampleCount = Math.max(1, Math.floor(audio.sampleRate * duration));
+        const buffer = audio.createBuffer(1, sampleCount, audio.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        const noise = audio.createBufferSource();
+        noise.buffer = buffer;
+
+        const hp = audio.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.setValueAtTime(4800, now);
+
+        const gain = audio.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        noise.connect(hp);
+        hp.connect(gain);
+        gain.connect(target);
+        noise.start(now);
+        noise.stop(now + duration + 0.02);
+      }
+
+      function loadBrazilianVoice() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices || voices.length === 0) return;
+        preferredVoice =
+          voices.find(v => v.lang.toLowerCase() === 'pt-br' && /google|luciana|maria|daniel/i.test(v.name)) ||
+          voices.find(v => v.lang.toLowerCase() === 'pt-br') ||
+          voices.find(v => v.lang.toLowerCase().startsWith('pt')) ||
+          null;
+      }
+
+      if ('speechSynthesis' in window) {
+        loadBrazilianVoice();
+        window.speechSynthesis.onvoiceschanged = loadBrazilianVoice;
+      }
+
+      return {
+        isEnabled: () => sfxEnabled,
+        toggleSfx() {
+          sfxEnabled = !sfxEnabled;
+          if (sfxEnabled) this.playClick();
+          return sfxEnabled;
+        },
+        playClick() {
+          playTone(540, 0.07, 'triangle', 0.12, 0, 720);
+        },
+        playFill(ratio) {
+          const base = 260 + Math.max(0, Math.min(1, ratio)) * 420;
+          playTone(base, 0.11, 'sine', 0.13, 0, base * 1.18);
+          playTone(base * 1.5, 0.07, 'triangle', 0.05, 0.03);
+        },
+        playDrain(ratio) {
+          const base = 300 + Math.max(0, Math.min(1, ratio)) * 340;
+          playTone(base, 0.11, 'sine', 0.11, 0, base * 0.82);
+        },
+        playHint() {
+          playTone(523.25, 0.12, 'sine', 0.12, 0);
+          playTone(659.25, 0.18, 'sine', 0.12, 0.09);
+        },
+        playError() {
+          // Gentle, non-harsh double tone encouraging retry
+          playTone(300, 0.15, 'triangle', 0.13, 0, 260);
+          playTone(235, 0.22, 'triangle', 0.13, 0.14, 210);
+        },
+        playSuccess() {
+          // Bright coin / power-up chord arpeggio
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, idx) => {
+            playTone(n, 0.18, 'triangle', 0.14, idx * 0.075);
+          });
+        },
+        playVictory() {
+          const melody = [
+            { f: 523.25, d: 0.14, t: 0.0 },
+            { f: 659.25, d: 0.14, t: 0.12 },
+            { f: 783.99, d: 0.14, t: 0.24 },
+            { f: 1046.5, d: 0.26, t: 0.36 },
+            { f: 783.99, d: 0.14, t: 0.56 },
+            { f: 1046.5, d: 0.45, t: 0.70 }
+          ];
+          melody.forEach(m => playTone(m.f, m.d, 'triangle', 0.15, m.t));
+        },
+        playThreeStarFanfare() {
+          const audio = ensureContext();
+          if (!audio) return;
+
+          // Master bus with soft compressor so layered brass + chimes stay crystal clear
+          const comp = audio.createDynamicsCompressor();
+          comp.threshold.setValueAtTime(-14, audio.currentTime);
+          comp.knee.setValueAtTime(18, audio.currentTime);
+          comp.ratio.setValueAtTime(6, audio.currentTime);
+          comp.connect(audio.destination);
+
+          // 1. Triumphant Brass Lead Melody (C Major Fanfare)
+          const lead = [
+            { f: 392.00, d: 0.11, t: 0.00 }, // G4
+            { f: 392.00, d: 0.11, t: 0.11 }, // G4
+            { f: 392.00, d: 0.11, t: 0.22 }, // G4
+            { f: 523.25, d: 0.34, t: 0.34 }, // C5
+            { f: 659.25, d: 0.18, t: 0.68 }, // E5
+            { f: 783.99, d: 0.34, t: 0.86 }, // G5
+            { f: 659.25, d: 0.16, t: 1.22 }, // E5
+            { f: 783.99, d: 0.16, t: 1.38 }, // G5
+            { f: 880.00, d: 0.20, t: 1.54 }, // A5
+            { f: 987.77, d: 0.20, t: 1.74 }, // B5
+            { f: 1046.50, d: 0.95, t: 1.94 } // C6 grand climax
+          ];
+          lead.forEach(n => playBrassNote(n.f, n.d, 0.13, n.t, comp));
+
+          // 2. Supporting Brass Harmony Chords
+          const chords = [
+            { notes: [261.63, 329.63, 392.00], d: 0.48, t: 0.34 }, // C major
+            { notes: [293.66, 392.00, 493.88], d: 0.34, t: 0.86 }, // G major
+            { notes: [349.23, 440.00, 523.25], d: 0.36, t: 1.54 }, // F major
+            { notes: [261.63, 329.63, 392.00, 523.25, 659.25], d: 1.05, t: 1.94 } // Grand C major finale
+          ];
+          chords.forEach(ch => {
+            ch.notes.forEach(f => playBrassNote(f, ch.d, 0.058, ch.t, comp));
+          });
+
+          // 3. Timpani Percussion Hits
+          const drums = [
+            { f: 98.0,  d: 0.20, t: 0.00, v: 0.16 },
+            { f: 130.8, d: 0.36, t: 0.34, v: 0.24 },
+            { f: 98.0,  d: 0.28, t: 0.86, v: 0.19 },
+            { f: 98.0,  d: 0.20, t: 1.74, v: 0.20 },
+            { f: 130.8, d: 0.65, t: 1.94, v: 0.28 }
+          ];
+          drums.forEach(dr => playTimpani(dr.f, dr.d, dr.v, dr.t, comp));
+
+          // 4. Golden Star Sparkle Glissando Chimes (celebrating 3 stars!)
+          const sparkles = [1046.5, 1318.5, 1568.0, 2093.0, 2637.0, 3136.0];
+          sparkles.forEach((freq, idx) => {
+            playTone(freq, 0.42, 'sine', 0.075, 1.96 + idx * 0.055);
+          });
+
+          // 5. Crisp Cymbal Shimmer on the final chord
+          playCymbalShimmer(0.75, 0.048, 1.94, comp);
+        },
+        playBadgeUnlock() {
+          // Sparkling golden emblem chime
+          const notes = [880.0, 1108.73, 1318.51, 1760.0];
+          notes.forEach((f, idx) => {
+            playTone(f, 0.24, 'sine', 0.11, idx * 0.065);
+          });
+          playTone(2217.46, 0.32, 'triangle', 0.06, 0.24);
+        },
+        speak(text, onStateChange) {
+          if (!('speechSynthesis' in window)) return;
+          window.speechSynthesis.cancel();
+          const cleanText = text.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+          if (!cleanText) return;
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          utter.lang = 'pt-BR';
+          utter.rate = 0.96;
+          utter.pitch = 1.04;
+          if (preferredVoice) utter.voice = preferredVoice;
+          utter.onstart = () => onStateChange && onStateChange(true);
+          utter.onend = () => onStateChange && onStateChange(false);
+          utter.onerror = () => onStateChange && onStateChange(false);
+          window.speechSynthesis.speak(utter);
+        },
+        stopSpeech() {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        }
+      };
+    })();
+
+    /* =========================================================================
+       2. PEDAGOGICAL ENGINE (BNCC EF05MA06 — 4º e 5º Ano)
+       ========================================================================= */
+    const TANK_NAMES = [
+      'Tanque Alfa T-01',
+      'Tanque Beta T-02',
+      'Tanque Gama T-03',
+      'Tanque Delta T-04'
+    ];
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function getHintData(percent, total, unit) {
+      if (percent === 100) {
+        return {
+          text: total
+            ? `Dica: 100% representa o todo (o tanque inteiro). Basta usar toda a capacidade de ${total} ${unit}!`
+            : 'Dica: 100% significa o todo, ou seja, o tanque completamente cheio!',
+          parts: 1,
+          filled: 1,
+          caption: '100% = 1/1 (o inteiro)'
+        };
+      }
+      if (percent === 50) {
+        return {
+          text: total
+            ? `Dica: 50% é sempre a metade! Divida ${total} por 2 partes iguais.`
+            : 'Dica: 50% significa exatamente a metade (1 de 2 partes iguais)!',
+          parts: 2,
+          filled: 1,
+          caption: '50% = 1/2 (metade)'
+        };
+      }
+      if (percent === 10) {
+        return {
+          text: total
+            ? `Dica: Para achar 10%, divida ${total} por 10 — um truque rápido é cortar o último zero do número!`
+            : 'Dica: 10% é a décima parte, ou seja, 1 pedaço quando dividimos o todo em 10 partes iguais!',
+          parts: 10,
+          filled: 1,
+          caption: '10% = 1/10 (décima parte)'
+        };
+      }
+      if (percent === 25) {
+        return {
+          text: total
+            ? `Dica: Para achar 25%, divida ${total} em 4 partes iguais (ou calcule a metade da metade)!`
+            : 'Dica: 25% é um quarto (1 de 4 partes iguais, como a metade da metade)!',
+          parts: 4,
+          filled: 1,
+          caption: '25% = 1/4 (um quarto)'
+        };
+      }
+      if (percent === 75) {
+        return {
+          text: total
+            ? `Dica: Para achar 75%, divida ${total} por 4 para descobrir 1 parte (25%) e junte 3 dessas partes!`
+            : 'Dica: 75% corresponde a 3 partes de um total dividido em 4 partes iguais (três quartos)!',
+          parts: 4,
+          filled: 3,
+          caption: '75% = 3/4 (três quartos)'
+        };
+      }
+      return { text: 'Observe o tanque com atenção e tente dividir em partes iguais!', parts: 4, filled: 2, caption: '' };
+    }
+
+    function pickNumericDistractors(answer, total, percent) {
+      const candidates = new Set();
+      const potential = [
+        Math.round(total * 0.1),
+        Math.round(total * 0.25),
+        Math.round(total * 0.5),
+        Math.round(total * 0.75),
+        total,
+        answer + 10,
+        answer - 10,
+        answer + 5,
+        answer * 2,
+        Math.round(answer / 2)
+      ];
+      for (const val of potential) {
+        if (val > 0 && val <= total * 1.2 && val !== answer && Number.isInteger(val)) {
+          candidates.add(val);
+        }
+      }
+      const list = shuffle([...candidates]).slice(0, 2);
+      while (list.length < 2) {
+        const fallback = answer + (list.length + 1) * 5;
+        if (fallback !== answer && !list.includes(fallback)) list.push(fallback);
+      }
+      return shuffle([answer, ...list]);
+    }
+
+    function buildMissionSet(level) {
+      let calPool = [];
+      let choicePool = [];
+      let eqPool = [];
+
+      if (level === 1) {
+        // NÍVEL 1 — 4º Ano: 100%, 50%, 10% com números redondos fáceis
+        calPool = [
+          {
+            total: 100, percent: 50, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O gerador principal tem <strong>100 litros</strong> de combustível. Precisamos usar <strong>50% (a metade)</strong> para ligar os computadores. Encha o tanque até a medida certa!',
+            explanation: '50% de 100 litros é 50 litros, pois a metade de 100 é 50.'
+          },
+          {
+            total: 100, percent: 10, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O tanque de resfriamento comporta <strong>100 litros</strong>. Para um teste rápido, libere apenas <strong>10% (a décima parte)</strong>. Ajuste o nível do tanque!',
+            explanation: '10% de 100 litros é 10 litros (100 ÷ 10 = 10).'
+          },
+          {
+            total: 200, percent: 50, unit: 'litros', shortUnit: 'L', steps: [-50, -10, 10, 50],
+            prompt: 'O reservatório solar guarda <strong>200 litros</strong> de fluido térmico. Calibre o tanque para <strong>50% (a metade)</strong> da capacidade!',
+            explanation: '50% de 200 litros é 100 litros, porque a metade de 200 é 100.'
+          },
+          {
+            total: 200, percent: 10, unit: 'litros', shortUnit: 'L', steps: [-50, -10, 10, 50],
+            prompt: 'O cilindro reserva tem espaço para <strong>200 litros</strong>. Para o modo econômico, encha exatamente <strong>10% (a décima parte)</strong>!',
+            explanation: '10% de 200 litros é 20 litros (cortando o último zero de 200, temos 20!).'
+          },
+          {
+            total: 60, percent: 50, unit: 'kWh', shortUnit: 'kWh', steps: [-10, -5, 5, 10],
+            prompt: 'A célula de iluminação tem capacidade de <strong>60 kWh</strong>. Carregue <strong>50% (a metade)</strong> dessa energia no tanque!',
+            explanation: '50% de 60 kWh é 30 kWh, pois 60 ÷ 2 = 30.'
+          },
+          {
+            total: 40, percent: 100, unit: 'kWh', shortUnit: 'kWh', steps: [-10, -5, 5, 10],
+            prompt: 'O módulo de emergência precisa de força total! A capacidade é <strong>40 kWh</strong>. Carregue <strong>100% (o tanque inteiro)</strong>!',
+            explanation: '100% de 40 kWh é 40 kWh — o tanque completamente cheio!'
+          },
+          {
+            total: 80, percent: 50, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'Um tanque de água pura tem capacidade para <strong>80 litros</strong>. Ajuste o nível para exatamente <strong>50% (a metade)</strong>!',
+            explanation: '50% de 80 litros é 40 litros, pois a metade de 80 é 40.'
+          }
+        ];
+
+        choicePool = [
+          {
+            total: 40, percent: 50, unit: 'litros',
+            prompt: 'O tanque auxiliar guarda <strong>40 litros</strong> de água. Se usarmos <strong>50% (a metade)</strong>, quantos litros serão usados?',
+            explanation: 'A metade de 40 litros é 20 litros (40 ÷ 2 = 20).'
+          },
+          {
+            total: 60, percent: 10, unit: 'kWh',
+            prompt: 'O painel solar gerou <strong>60 kWh</strong> de energia hoje. Quanto vale <strong>10% (a décima parte)</strong> dessa energia?',
+            explanation: '10% de 60 kWh é 6 kWh (60 ÷ 10 = 6).'
+          },
+          {
+            total: 20, percent: 50, unit: 'litros',
+            prompt: 'Um filtro técnico comporta <strong>20 litros</strong>. Quantos litros cabem em <strong>50% (a metade)</strong> desse filtro?',
+            explanation: '50% de 20 litros é 10 litros (20 ÷ 2 = 10).'
+          },
+          {
+            total: 200, percent: 10, unit: 'kWh',
+            prompt: 'A usina da escola produziu <strong>200 kWh</strong>. Se enviarmos <strong>10% (a décima parte)</strong> para o laboratório, quantos kWh ele receberá?',
+            explanation: '10% de 200 kWh é 20 kWh (200 ÷ 10 = 20).'
+          },
+          {
+            total: 100, percent: 100, unit: 'litros',
+            prompt: 'O tanque principal tem capacidade de <strong>100 litros</strong> e está com <strong>100%</strong> da carga. Quantos litros há dentro dele?',
+            explanation: '100% significa o todo: os 100 litros inteiros!'
+          },
+          {
+            total: 40, percent: 10, unit: 'litros',
+            prompt: 'Um cilindro tem <strong>40 litros</strong> de reserva. Quanto representa <strong>10% (a décima parte)</strong> desse total?',
+            explanation: '10% de 40 litros é 4 litros (40 ÷ 10 = 4).'
+          },
+          {
+            total: 20, percent: 10, unit: 'kWh',
+            prompt: 'A bateria portátil armazena <strong>20 kWh</strong>. Quantos kWh equivalem a <strong>10%</strong> da carga?',
+            explanation: '10% de 20 kWh é 2 kWh (20 ÷ 10 = 2).'
+          }
+        ];
+
+        eqPool = [
+          {
+            visualPercent: 50,
+            prompt: 'Observe o tanque 3D iluminado! Qual porcentagem representa <strong>a metade</strong> da energia do tanque?',
+            correct: '50%',
+            options: ['10%', '50%', '100%'],
+            percentForHint: 50,
+            explanation: 'A metade de qualquer inteiro sempre corresponde a 50%!'
+          },
+          {
+            visualPercent: 10,
+            prompt: 'Dividimos o tanque em 10 partes iguais e enchemos 1 parte (<strong>a décima parte</strong>). Qual porcentagem é essa?',
+            correct: '10%',
+            options: ['10%', '50%', '100%'],
+            percentForHint: 10,
+            explanation: '1 parte de 10 (a décima parte) é exatamente 10%!'
+          },
+          {
+            visualPercent: 100,
+            prompt: 'O tanque está completamente cheio, sem faltar nenhuma gota! Qual porcentagem representa <strong>o inteiro</strong>?',
+            correct: '100%',
+            options: ['10%', '50%', '100%'],
+            percentForHint: 100,
+            explanation: 'O todo completo sempre representa 100%!'
+          },
+          {
+            visualPercent: 50,
+            prompt: 'O visor da sala técnica marca <strong>50%</strong> de carga no tanque. O que isso significa?',
+            correct: 'A metade do tanque',
+            options: ['A décima parte', 'A metade do tanque', 'O tanque inteiro'],
+            percentForHint: 50,
+            explanation: '50% equivale à fração 1/2, ou seja, exatamente a metade!'
+          }
+        ];
+      } else {
+        // NÍVEL 2 — 5º Ano (BNCC EF05MA06): 10%, 25%, 50%, 75%, 100% com múltiplos exatos de 4 e 10
+        calPool = [
+          {
+            total: 80, percent: 25, unit: 'kWh', shortUnit: 'kWh', steps: [-10, -5, 5, 10],
+            prompt: 'A bateria do servidor tem capacidade de <strong>80 kWh</strong>. Precisamos carregar <strong>25% (um quarto)</strong> agora. Calibre o tanque 3D!',
+            explanation: '25% de 80 kWh é 20 kWh, pois 80 dividido por 4 partes iguais dá 20.'
+          },
+          {
+            total: 80, percent: 75, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O tanque de resfriamento comporta <strong>80 litros</strong>. Encha exatamente <strong>75% (três quartos)</strong> para estabilizar o sistema!',
+            explanation: '25% de 80 é 20; então 75% (3 partes de 20) é 60 litros!'
+          },
+          {
+            total: 100, percent: 25, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O reservatório principal comporta <strong>100 litros</strong>. Ajuste o nível para <strong>25% (um quarto)</strong> da capacidade!',
+            explanation: '25% de 100 litros é 25 litros (100 ÷ 4 = 25).'
+          },
+          {
+            total: 100, percent: 75, unit: 'kWh', shortUnit: 'kWh', steps: [-10, -5, 5, 10],
+            prompt: 'A turbina central guarda até <strong>100 kWh</strong>. Calibre o tanque para atingir <strong>75% (três quartos)</strong> de energia!',
+            explanation: '75% de 100 kWh é 75 kWh (3 quartos de 100).'
+          },
+          {
+            total: 120, percent: 25, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O cilindro reserva tem capacidade de <strong>120 litros</strong>. Encha o tanque com <strong>25% (um quarto)</strong> de fluido!',
+            explanation: '25% de 120 litros é 30 litros (120 ÷ 4 = 30).'
+          },
+          {
+            total: 120, percent: 75, unit: 'kWh', shortUnit: 'kWh', steps: [-20, -10, 10, 20],
+            prompt: 'O gerador de dados comporta <strong>120 kWh</strong>. Precisamos de <strong>75% (três quartos)</strong> da carga total. Calibre o nível!',
+            explanation: '1/4 de 120 é 30; então 3/4 (75%) é 3 × 30 = 90 kWh!'
+          },
+          {
+            total: 200, percent: 75, unit: 'litros', shortUnit: 'L', steps: [-50, -10, 10, 50],
+            prompt: 'O grande reservatório suporta <strong>200 litros</strong>. Encha <strong>75% (três quartos)</strong> da capacidade total!',
+            explanation: '1/4 de 200 é 50; logo 3/4 (75%) corresponde a 150 litros!'
+          },
+          {
+            total: 400, percent: 25, unit: 'kWh', shortUnit: 'kWh', steps: [-50, -20, 20, 50],
+            prompt: 'A super-bateria da sala tem capacidade de <strong>400 kWh</strong>. Ajuste a carga para <strong>25% (um quarto)</strong>!',
+            explanation: '25% de 400 kWh é 100 kWh (400 ÷ 4 = 100).'
+          },
+          {
+            total: 40, percent: 75, unit: 'litros', shortUnit: 'L', steps: [-10, -5, 5, 10],
+            prompt: 'O tanque de pressão comporta <strong>40 litros</strong>. Calibre o líquido até alcançar <strong>75% (três quartos)</strong>!',
+            explanation: '1/4 de 40 é 10; então 75% (3 partes) vale 30 litros!'
+          }
+        ];
+
+        choicePool = [
+          {
+            total: 80, percent: 25, unit: 'kWh',
+            prompt: 'A bateria do servidor tem capacidade de <strong>80 kWh</strong> e está com <strong>25%</strong> de carga. Quanto de energia ela tem agora?',
+            explanation: '25% é um quarto: 80 ÷ 4 = 20 kWh!'
+          },
+          {
+            total: 400, percent: 75, unit: 'kWh',
+            prompt: 'O banco de energia suporta <strong>400 kWh</strong>. Se carregarmos <strong>75%</strong> dele, quantos kWh teremos disponíveis?',
+            explanation: '25% de 400 é 100; então 75% (3 × 100) é 300 kWh!'
+          },
+          {
+            total: 120, percent: 10, unit: 'litros',
+            prompt: 'O circuito hidráulico tem <strong>120 litros</strong>. Quanto representa <strong>10% (a décima parte)</strong> desse volume?',
+            explanation: '10% de 120 litros é 12 litros (120 ÷ 10 = 12).'
+          },
+          {
+            total: 20, percent: 25, unit: 'litros',
+            prompt: 'Um tanque compacto guarda <strong>20 litros</strong>. Quantos litros correspondem a <strong>25% (um quarto)</strong>?',
+            explanation: '25% de 20 litros é 5 litros (20 ÷ 4 = 5).'
+          },
+          {
+            total: 20, percent: 75, unit: 'kWh',
+            prompt: 'Uma célula solar produz <strong>20 kWh</strong> por dia. Quanto equivale a <strong>75% (três quartos)</strong> dessa produção?',
+            explanation: '1/4 de 20 é 5; então 3/4 (75%) é 3 × 5 = 15 kWh!'
+          },
+          {
+            total: 200, percent: 25, unit: 'litros',
+            prompt: 'O reservatório principal armazena <strong>200 litros</strong>. Quanto é <strong>25%</strong> dessa quantidade?',
+            explanation: '25% de 200 litros é 50 litros (200 ÷ 4 = 50).'
+          },
+          {
+            total: 120, percent: 50, unit: 'kWh',
+            prompt: 'Os painéis geraram <strong>120 kWh</strong>. Se destinarmos <strong>50% (a metade)</strong> às salas de aula, quantos kWh serão enviados?',
+            explanation: '50% de 120 kWh é 60 kWh (120 ÷ 2 = 60).'
+          },
+          {
+            total: 400, percent: 10, unit: 'litros',
+            prompt: 'O tanque central comporta <strong>400 litros</strong>. Quanto vale <strong>10%</strong> da sua capacidade?',
+            explanation: '10% de 400 litros é 40 litros (400 ÷ 10 = 40).'
+          },
+          {
+            total: 80, percent: 100, unit: 'kWh',
+            prompt: 'O gerador auxiliar tem capacidade de <strong>80 kWh</strong> e opera a <strong>100%</strong>. Quanta energia está fornecendo?',
+            explanation: '100% representa o valor inteiro: 80 kWh!'
+          }
+        ];
+
+        eqPool = [
+          {
+            visualPercent: 25,
+            prompt: 'Veja a altura do líquido no tanque 3D! Qual porcentagem representa <strong>um quarto (1/4)</strong> da energia total?',
+            correct: '25%',
+            options: ['10%', '25%', '75%'],
+            percentForHint: 25,
+            explanation: 'Um quarto (1/4) é a metade da metade, que equivale a 25%!'
+          },
+          {
+            visualPercent: 75,
+            prompt: 'O tanque foi dividido em 4 partes iguais e enchemos 3 partes (<strong>três quartos — 3/4</strong>). Qual porcentagem é essa?',
+            correct: '75%',
+            options: ['25%', '50%', '75%'],
+            percentForHint: 75,
+            explanation: 'Três quartos (3/4) correspondem a 25% + 25% + 25% = 75%!'
+          },
+          {
+            visualPercent: 25,
+            prompt: 'O painel indica <strong>25%</strong> de carga no tanque. Qual fração representa exatamente essa porcentagem?',
+            correct: '1/4 (um quarto)',
+            options: ['1/10 (um décimo)', '1/4 (um quarto)', '3/4 (três quartos)'],
+            percentForHint: 25,
+            explanation: '25% equivale à fração 1/4 (um quarto do todo)!'
+          },
+          {
+            visualPercent: 75,
+            prompt: 'O visor mostra <strong>75%</strong> de energia acumulada. Qual fração corresponde a 75%?',
+            correct: '3/4 (três quartos)',
+            options: ['1/2 (metade)', '1/4 (um quarto)', '3/4 (três quartos)'],
+            percentForHint: 75,
+            explanation: '75% corresponde a 3 partes de 4, ou seja, 3/4 (três quartos)!'
+          },
+          {
+            visualPercent: 50,
+            prompt: 'Qual porcentagem representa <strong>a metade (1/2)</strong> da capacidade do tanque de energia?',
+            correct: '50%',
+            options: ['25%', '50%', '75%'],
+            percentForHint: 50,
+            explanation: 'A fração 1/2 (metade) sempre equivale a 50%!'
+          },
+          {
+            visualPercent: 10,
+            prompt: 'O tanque está com <strong>1/10 (um décimo)</strong> da carga total. Que porcentagem aparece no visor?',
+            correct: '10%',
+            options: ['10%', '25%', '50%'],
+            percentForHint: 10,
+            explanation: '1/10 (a décima parte) representa exatamente 10%!'
+          }
+        ];
+      }
+
+      const calPicked = shuffle(calPool).slice(0, 3).map(item => ({
+        type: 'calibrate',
+        typeLabel: 'Calibrar o Tanque 3D',
+        total: item.total,
+        percent: item.percent,
+        targetValue: Math.round((item.total * item.percent) / 100),
+        unit: item.unit,
+        shortUnit: item.shortUnit,
+        steps: item.steps,
+        prompt: item.prompt,
+        explanation: item.explanation,
+        hint: getHintData(item.percent, item.total, item.unit)
+      }));
+
+      const choicePicked = shuffle(choicePool).slice(0, 3).map(item => {
+        const answer = Math.round((item.total * item.percent) / 100);
+        const numericChoices = pickNumericDistractors(answer, item.total, item.percent);
+        return {
+          type: 'choice',
+          typeLabel: 'Roteamento de Energia',
+          total: item.total,
+          percent: item.percent,
+          targetValue: answer,
+          unit: item.unit,
+          correctLabel: `${answer} ${item.unit}`,
+          options: numericChoices.map(n => `${n} ${item.unit}`),
+          prompt: item.prompt,
+          explanation: item.explanation,
+          hint: getHintData(item.percent, item.total, item.unit)
+        };
+      });
+
+      const eqPicked = shuffle(eqPool).slice(0, 2).map(item => ({
+        type: 'equivalence',
+        typeLabel: 'Equivalência Rápida',
+        percent: item.visualPercent,
+        correctLabel: item.correct,
+        options: shuffle(item.options),
+        prompt: item.prompt,
+        explanation: item.explanation,
+        hint: getHintData(item.percentForHint, null, '')
+      }));
+
+      // Alternate mechanics across 8 missions so gameplay stays lively and varied
+      const ordered = [
+        calPicked[0],
+        choicePicked[0],
+        eqPicked[0],
+        calPicked[1],
+        choicePicked[1],
+        calPicked[2],
+        eqPicked[1],
+        choicePicked[2]
+      ];
+
+      // Assign each mission to one of the 4 tanks in sequence (2 rounds across the 4 tanks)
+      return ordered.map((m, idx) => ({
+        ...m,
+        index: idx,
+        tankIndex: idx % 4
+      }));
+    }
+
+    /* =========================================================================
+       3. 3D SCENE ENGINE (Three.js — Colorful Stylized Technical Control Room)
+       ========================================================================= */
+    class ControlRoom3D {
+      constructor(container) {
+        this.container = container;
+        this.isDisposed = false;
+        this.frameId = 0;
+        this.reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.isSoftwareGl = this.detectSoftwareWebGL();
+        this.clock = new THREE.Clock();
+
+        // Reusable math objects (Zero GC in render loop)
+        this._colorA = new THREE.Color();
+        this._colorRed = new THREE.Color(0xef4444);
+        this._colorAmber = new THREE.Color(0xf59e0b);
+        this._colorGreen = new THREE.Color(0x10b981);
+        this._colorCyan = new THREE.Color(0x06b6d4);
+        this._colorGold = new THREE.Color(0xfacc15);
+        this._colorPipeIdle = new THREE.Color(0x38bdf8);
+        this._dummy = new THREE.Object3D();
+        this._lookTarget = new THREE.Vector3(0, 1.05, -1.2);
+
+        // Scene state
+        this.tanks = [];
+        this.deskButtons = [];
+        this.deskKnobs = [];
+        this.pipeSegments = [];
+        this.activeTankIndex = 0;
+        this.pipePulseTimer = 0;
+        this.victoryMode = false;
+        this.errorFlashTimer = 0;
+
+        // Confetti state
+        this.confettiCount = 130;
+        this.confettiData = [];
+        this.confettiActive = false;
+
+        this.init();
+      }
+
+      detectSoftwareWebGL() {
+        try {
+          const probe = document.createElement('canvas');
+          const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+          if (!gl) return true;
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+          const gpu = String(gl.getParameter(param) || '');
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        } catch {
+          return true;
+        }
+      }
+
+      init() {
+        try {
+          this.renderer = new THREE.WebGLRenderer({
+            antialias: !this.isSoftwareGl,
+            powerPreference: 'high-performance'
+          });
+        } catch {
+          document.getElementById('webgl-fallback').classList.add('visible');
+          return;
+        }
+
+        const w = this.container.clientWidth || window.innerWidth;
+        const h = this.container.clientHeight || window.innerHeight;
+        this.renderer.setSize(w, h);
+        this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+        this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.12;
+        this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        this.container.appendChild(this.renderer.domElement);
+
+        this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          cancelAnimationFrame(this.frameId);
+          clearTimeout(this.frameId);
+        });
+        this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+          this.startLoop();
+        });
+
+        // Scene & Horizon-Matched Atmospheric Fog
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x162947);
+        this.scene.fog = new THREE.FogExp2(0x162947, 0.022);
+
+        // Procedural Studio Environment Reflections (PMREM)
+        try {
+          const pmrem = new THREE.PMREMGenerator(this.renderer);
+          const studioEnv = createStudioEnvironmentScene();
+          this.scene.environment = pmrem.fromScene(studioEnv, 0.04).texture;
+          pmrem.dispose();
+        } catch {
+          // Graceful fallback if PMREM unavailable
+        }
+
+        // Camera — comfortably framed so all 4 tanks & workbench sit cleanly above bottom HUD
+        this.camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 80);
+        this.baseCameraPos = new THREE.Vector3(0, 4.35, 9.6);
+        this.camera.position.copy(this.baseCameraPos);
+        this.camera.lookAt(this._lookTarget);
+
+        this.setupLighting();
+        this.buildControlRoom();
+        this.buildWorkbench();
+        this.buildEnergyTanks();
+        this.buildPipeNetwork();
+        this.buildConfettiSystem();
+
+        if (!this.isSoftwareGl) {
+          this.renderer.compile(this.scene, this.camera);
+        }
+
+        window.addEventListener('resize', () => this.onResize());
+        this.startLoop();
+      }
+
+      setupLighting() {
+        // Warm/Cool contrast lighting rig (≤ 3 shadow casters)
+        const hemi = new THREE.HemisphereLight(0xbbe1ff, 0x334b6e, 0.95);
+        hemi.position.set(0, 12, 0);
+        this.scene.add(hemi);
+
+        // Warm directional key light with tight orthographic shadow frustum
+        const keyLight = new THREE.DirectionalLight(0xfff4df, 1.35);
+        keyLight.position.set(5.5, 10.5, 6.5);
+        keyLight.castShadow = !this.isSoftwareGl;
+        keyLight.shadow.mapSize.width = 1024;
+        keyLight.shadow.mapSize.height = 1024;
+        keyLight.shadow.camera.near = 1;
+        keyLight.shadow.camera.far = 26;
+        keyLight.shadow.camera.left = -8.5;
+        keyLight.shadow.camera.right = 8.5;
+        keyLight.shadow.camera.top = 7.5;
+        keyLight.shadow.camera.bottom = -6.5;
+        keyLight.shadow.bias = -0.0005;
+        keyLight.shadow.normalBias = 0.02;
+        this.scene.add(keyLight);
+
+        // Cool cyan-tinted fill light from left
+        const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.55);
+        fillLight.position.set(-7, 5, 4);
+        this.scene.add(fillLight);
+
+        // Subtle rim light from behind to crisp silhouettes
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.48);
+        rimLight.position.set(0, 6.5, -8);
+        this.scene.add(rimLight);
+      }
+
+      createFloorTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        // Clean bright ceramic tech tile base
+        ctx.fillStyle = '#c8d8ea';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Subtle alternating tile shade
+        ctx.fillStyle = '#d5e3f2';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillRect(256, 256, 256, 256);
+
+        // Geometric seams
+        ctx.strokeStyle = '#9bb2cb';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, 252, 252);
+        ctx.strokeRect(258, 2, 252, 252);
+        ctx.strokeRect(2, 258, 252, 252);
+        ctx.strokeRect(258, 258, 252, 252);
+
+        // Corner bolts
+        ctx.fillStyle = '#7b95b3';
+        const pts = [20, 236, 276, 492];
+        for (const x of pts) {
+          for (const y of pts) {
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(9, 7);
+        tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        return tex;
+      }
+
+      createContactShadowTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 12, 64, 64, 62);
+        grad.addColorStop(0, 'rgba(10, 20, 40, 0.55)');
+        grad.addColorStop(0.65, 'rgba(10, 20, 40, 0.22)');
+        grad.addColorStop(1, 'rgba(10, 20, 40, 0.0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      createWallBoardTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#0f213d';
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Friendly sky window / schematic grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.lineWidth = 2;
+        for (let x = 32; x < 512; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+        }
+        for (let y = 32; y < 256; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        }
+
+        // Percentage reference graphic on back wall for subtle classroom delight
+        const bars = [
+          { label: '10%', h: 24, color: '#ef4444' },
+          { label: '25%', h: 52, color: '#f97316' },
+          { label: '50%', h: 96, color: '#facc15' },
+          { label: '75%', h: 138, color: '#10b981' },
+          { label: '100%', h: 175, color: '#06b6d4' }
+        ];
+        bars.forEach((b, i) => {
+          const bx = 56 + i * 86;
+          ctx.fillStyle = b.color;
+          ctx.beginPath();
+          ctx.roundRect(bx, 210 - b.h, 52, b.h, 8);
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 20px Outfit, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(b.label, bx + 26, 238);
+        });
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        return tex;
+      }
+
+      buildControlRoom() {
+        const roomGroup = new THREE.Group();
+
+        // Floor
+        const floorMat = new THREE.MeshStandardMaterial({
+          map: this.createFloorTexture(),
+          roughness: 0.65,
+          metalness: 0.08
+        });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 18), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        roomGroup.add(floor);
+
+        // Central circular floor platform under workbench (offset +0.025 to prevent Z-fighting)
+        const platformMat = new THREE.MeshStandardMaterial({
+          color: 0x334e73,
+          roughness: 0.55,
+          metalness: 0.25
+        });
+        const platform = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.7, 0.08, 24), platformMat);
+        platform.position.set(0, 0.04, 0.35);
+        platform.receiveShadow = true;
+        roomGroup.add(platform);
+
+        const trimRing = new THREE.Mesh(
+          new THREE.RingGeometry(2.52, 2.68, 32),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+        );
+        trimRing.rotation.x = -Math.PI / 2;
+        trimRing.position.set(0, 0.085, 0.35);
+        roomGroup.add(trimRing);
+
+        // Back wall & angled side walls (cozy octagonal lab feel)
+        const wallMat = new THREE.MeshStandardMaterial({
+          color: 0x1e365c,
+          roughness: 0.72,
+          metalness: 0.14
+        });
+        const ribMat = new THREE.MeshStandardMaterial({
+          color: 0x3b5984,
+          roughness: 0.38,
+          metalness: 0.45
+        });
+
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(18, 7.2, 0.4), wallMat);
+        backWall.position.set(0, 3.6, -4.6);
+        backWall.receiveShadow = true;
+        roomGroup.add(backWall);
+
+        // Bright safety baseboard stripe along back wall
+        const stripeMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          roughness: 0.45,
+          metalness: 0.1
+        });
+        const backStripe = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.26, 0.45), stripeMat);
+        backStripe.position.set(0, 0.35, -4.58);
+        roomGroup.add(backStripe);
+
+        // Side walls angled slightly outward for friendly spatial wrap
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.2, 13), wallMat);
+        leftWall.position.set(-7.6, 3.6, 0.5);
+        leftWall.rotation.y = 0.18;
+        roomGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 7.2, 13), wallMat);
+        rightWall.position.set(7.6, 3.6, 0.5);
+        rightWall.rotation.y = -0.18;
+        roomGroup.add(rightWall);
+
+        // Structural Wall Pillars (composite architectural rhythm)
+        [-6.2, -3.1, 3.1, 6.2].forEach(x => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.48, 7.0, 0.55), ribMat);
+          pillar.position.set(x, 3.5, -4.35);
+          pillar.castShadow = true;
+          roomGroup.add(pillar);
+        });
+
+        // Back Wall Illuminated Percentage Reference Screen
+        const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.35, 0.18), ribMat);
+        boardFrame.position.set(0, 4.35, -4.32);
+        roomGroup.add(boardFrame);
+
+        const boardScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.25, 2.02),
+          new THREE.MeshBasicMaterial({ map: this.createWallBoardTexture() })
+        );
+        boardScreen.position.set(0, 4.35, -4.21);
+        roomGroup.add(boardScreen);
+
+        // Overhead Ceiling Arch Ribs + Warm Skylight Panels
+        for (let z = -3.6; z <= 3.6; z += 2.4) {
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(16, 0.32, 0.36), ribMat);
+          beam.position.set(0, 6.65, z);
+          roomGroup.add(beam);
+        }
+
+        const skylightMat = new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          emissive: 0xbae6fd,
+          emissiveIntensity: 0.75,
+          roughness: 0.3
+        });
+        [-3.2, 0, 3.2].forEach(x => {
+          const lightPanel = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.1, 3.4), skylightMat);
+          lightPanel.position.set(x, 6.82, -1.2);
+          roomGroup.add(lightPanel);
+        });
+
+        this.scene.add(roomGroup);
+      }
+
+      createConsoleDisplayTexture(title, percent, statusColor) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        this.drawConsoleDisplay(ctx, title, percent, statusColor);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        return { canvas, ctx, tex };
+      }
+
+      drawConsoleDisplay(ctx, title, percent, statusColor) {
+        ctx.fillStyle = '#09192f';
+        ctx.fillRect(0, 0, 512, 256);
+
+        // Border frame
+        ctx.strokeStyle = statusColor;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, 492, 236);
+
+        // Title
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = 'bold 26px Outfit, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 256, 54);
+
+        // Big percentage gauge arc
+        const cx = 256;
+        const cy = 175;
+        const r = 74;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI, 0, false);
+        ctx.strokeStyle = '#1e3a5f';
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        const p = Math.max(0, Math.min(100, percent));
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI, Math.PI + (Math.PI * p) / 100, false);
+        ctx.strokeStyle = statusColor;
+        ctx.lineWidth = 22;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+
+        // Big numeric readout
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 54px Outfit, sans-serif';
+        ctx.fillText(`${Math.round(p)}%`, cx, cy - 2);
+
+        // Fraction helper bar below
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 20px JetBrains Mono, monospace';
+        ctx.fillText('CALIBRAÇÃO EM TEMPO REAL', cx, 224);
+      }
+
+      createSideScopeTexture(isLeft) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#09192f';
+        ctx.fillRect(0, 0, 256, 192);
+        ctx.strokeStyle = isLeft ? '#38bdf8' : '#10b981';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(8, 8, 240, 176);
+
+        if (isLeft) {
+          // Friendly waveform
+          ctx.beginPath();
+          for (let x = 22; x <= 234; x += 6) {
+            const y = 96 + Math.sin(x * 0.08) * 34;
+            if (x === 22) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 6;
+          ctx.stroke();
+        } else {
+          // 4 mini tank bars
+          [40, 88, 136, 184].forEach((bx, idx) => {
+            const bh = 44 + idx * 24;
+            ctx.fillStyle = idx < 2 ? '#facc15' : '#10b981';
+            ctx.fillRect(bx, 160 - bh, 28, bh);
+          });
+        }
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      buildWorkbench() {
+        // Composite 10-part Central Control Workbench grounded at y = 0.08 (platform top)
+        const desk = new THREE.Group();
+        desk.position.set(0, 0.08, 0.35);
+
+        const hullMat = new THREE.MeshStandardMaterial({
+          color: 0x2563eb,
+          roughness: 0.42,
+          metalness: 0.18
+        });
+        const darkMetalMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.35,
+          metalness: 0.65
+        });
+        const trimMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          roughness: 0.3,
+          metalness: 0.15
+        });
+
+        // 1. Contact shadow under workbench
+        const shadowPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.4, 2.2),
+          new THREE.MeshBasicMaterial({
+            map: this.createContactShadowTexture(),
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.55
+          })
+        );
+        shadowPlane.rotation.x = -Math.PI / 2;
+        shadowPlane.position.y = 0.015;
+        desk.add(shadowPlane);
+
+        // 2. Heavy pedestal base & legs
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 1.15), darkMetalMat);
+        leftLeg.position.set(-1.35, 0.475, 0);
+        leftLeg.castShadow = true;
+        leftLeg.receiveShadow = true;
+        desk.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.95, 1.15), darkMetalMat);
+        rightLeg.position.set(1.35, 0.475, 0);
+        rightLeg.castShadow = true;
+        rightLeg.receiveShadow = true;
+        desk.add(rightLeg);
+
+        const centerCore = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 0.85), hullMat);
+        centerCore.position.set(0, 0.46, -0.05);
+        centerCore.castShadow = true;
+        desk.add(centerCore);
+
+        // 3. Main console countertop with bright white edge bumper
+        const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.18, 1.38), trimMat);
+        counterTop.position.set(0, 0.98, 0.05);
+        counterTop.castShadow = true;
+        counterTop.receiveShadow = true;
+        desk.add(counterTop);
+
+        const slopedDeck = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.16, 0.72), darkMetalMat);
+        slopedDeck.position.set(0, 1.12, 0.24);
+        slopedDeck.rotation.x = 0.22;
+        desk.add(slopedDeck);
+
+        // 4. Center Luminous Main Monitor Hood & Dynamic Canvas Display
+        const monitorHood = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.96, 0.28), hullMat);
+        monitorHood.position.set(0, 1.54, -0.34);
+        monitorHood.rotation.x = -0.18;
+        monitorHood.castShadow = true;
+        desk.add(monitorHood);
+
+        this.mainDisplay = this.createConsoleDisplayTexture('TANQUE ALFA T-01', 0, '#38bdf8');
+        const mainScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.42, 0.78),
+          new THREE.MeshBasicMaterial({ map: this.mainDisplay.tex })
+        );
+        mainScreen.position.set(0, 1.54, -0.19);
+        mainScreen.rotation.x = -0.18;
+        desk.add(mainScreen);
+
+        // 5. Left & Right Angled Diagnostic Monitors
+        const leftHood = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.68, 0.22), darkMetalMat);
+        leftHood.position.set(-1.3, 1.44, -0.22);
+        leftHood.rotation.set(-0.18, 0.32, 0);
+        desk.add(leftHood);
+
+        const leftScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.78, 0.56),
+          new THREE.MeshBasicMaterial({ map: this.createSideScopeTexture(true) })
+        );
+        leftScreen.position.set(-1.26, 1.44, -0.10);
+        leftScreen.rotation.set(-0.18, 0.32, 0);
+        desk.add(leftScreen);
+
+        const rightHood = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.68, 0.22), darkMetalMat);
+        rightHood.position.set(1.3, 1.44, -0.22);
+        rightHood.rotation.set(-0.18, -0.32, 0);
+        desk.add(rightHood);
+
+        const rightScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.78, 0.56),
+          new THREE.MeshBasicMaterial({ map: this.createSideScopeTexture(false) })
+        );
+        rightScreen.position.set(1.26, 1.44, -0.10);
+        rightScreen.rotation.set(-0.18, -0.32, 0);
+        desk.add(rightScreen);
+
+        // 6. Tactile 3D Arcade Buttons Row (physically depress on HUD clicks!)
+        const btnColors = [0xef4444, 0xf97316, 0xfacc15, 0x10b981, 0x06b6d4, 0x3b82f6];
+        btnColors.forEach((col, i) => {
+          const btnGroup = new THREE.Group();
+          const bx = -1.0 + i * 0.4;
+          btnGroup.position.set(bx, 1.22, 0.25);
+          btnGroup.rotation.x = 0.22;
+
+          const bezel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.12, 0.14, 0.05, 16),
+            trimMat
+          );
+          btnGroup.add(bezel);
+
+          const capMat = new THREE.MeshStandardMaterial({
+            color: col,
+            emissive: col,
+            emissiveIntensity: 0.35,
+            roughness: 0.25,
+            metalness: 0.1
+          });
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.09, 16), capMat);
+          cap.position.y = 0.05;
+          btnGroup.add(cap);
+
+          desk.add(btnGroup);
+          this.deskButtons.push({ cap, baseY: 0.05, press: 0, mat: capMat });
+        });
+
+        // 7. Chunky Calibration Rotary Dials on Left & Right of Deck
+        [-1.38, 1.38].forEach((kx) => {
+          const dialGroup = new THREE.Group();
+          dialGroup.position.set(kx, 1.21, 0.28);
+          dialGroup.rotation.x = 0.22;
+          const knobBody = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.16, 0.12, 16),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.2 })
+          );
+          dialGroup.add(knobBody);
+          const pointer = new THREE.Mesh(
+            new THREE.BoxGeometry(0.04, 0.04, 0.14),
+            darkMetalMat
+          );
+          pointer.position.set(0, 0.07, -0.04);
+          dialGroup.add(pointer);
+          desk.add(dialGroup);
+          this.deskKnobs.push(dialGroup);
+        });
+
+        this.scene.add(desk);
+        this.workbench = desk;
+      }
+
+      createTankPlaqueTexture(code, percentText, accentHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        this.drawTankPlaque(ctx, code, percentText, accentHex);
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+        return { canvas, ctx, tex };
+      }
+
+      drawTankPlaque(ctx, code, percentText, accentHex) {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = accentHex;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(6, 6, 244, 116);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 26px JetBrains Mono, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(code, 128, 44);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 46px Outfit, sans-serif';
+        ctx.fillText(percentText, 128, 102);
+      }
+
+      buildEnergyTanks() {
+        // 4 Large Transparent Energy Tanks symmetrically flanking the control room
+        const positions = [
+          { x: -4.45, z: -0.55, rotY: 0.32, code: 'T-01' },
+          { x: -2.45, z: -2.15, rotY: 0.16, code: 'T-02' },
+          { x:  2.45, z: -2.15, rotY: -0.16, code: 'T-03' },
+          { x:  4.45, z: -0.55, rotY: -0.32, code: 'T-04' }
+        ];
+
+        const baseMat = new THREE.MeshStandardMaterial({
+          color: 0x334155,
+          roughness: 0.42,
+          metalness: 0.58
+        });
+        const flangeMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.28,
+          metalness: 0.45
+        });
+        const strutMat = new THREE.MeshStandardMaterial({
+          color: 0x64748b,
+          roughness: 0.35,
+          metalness: 0.72
+        });
+        const glassMat = new THREE.MeshPhysicalMaterial({
+          color: 0xdff6ff,
+          roughness: 0.08,
+          metalness: 0.0,
+          transmission: this.isSoftwareGl ? 0 : 0.72,
+          transparent: true,
+          opacity: this.isSoftwareGl ? 0.28 : 0.38,
+          ior: 1.48,
+          thickness: 0.35,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.08,
+          depthWrite: false
+        });
+        const shadowTex = this.createContactShadowTexture();
+
+        positions.forEach((cfg, idx) => {
+          const group = new THREE.Group();
+          group.position.set(cfg.x, 0, cfg.z);
+          group.rotation.y = cfg.rotY;
+
+          // 1. Contact shadow disc grounded flush on floor
+          const contact = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.5, 2.5),
+            new THREE.MeshBasicMaterial({
+              map: shadowTex,
+              transparent: true,
+              depthWrite: false,
+              opacity: 0.55
+            })
+          );
+          contact.rotation.x = -Math.PI / 2;
+          contact.position.y = 0.02;
+          group.add(contact);
+
+          // 2. Active target luminous halo ring on the floor
+          const activeRingMat = new THREE.MeshBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.0,
+            side: THREE.DoubleSide
+          });
+          const activeRing = new THREE.Mesh(new THREE.RingGeometry(1.02, 1.24, 32), activeRingMat);
+          activeRing.rotation.x = -Math.PI / 2;
+          activeRing.position.y = 0.03;
+          group.add(activeRing);
+
+          // 3. Industrial octagonal plinth base (y = 0 to 0.52)
+          const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.06, 0.46, 8), baseMat);
+          plinth.position.y = 0.23;
+          plinth.castShadow = true;
+          plinth.receiveShadow = true;
+          group.add(plinth);
+
+          const lowerFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.14, 24), flangeMat);
+          lowerFlange.position.y = 0.52;
+          group.add(lowerFlange);
+
+          // 4. Inner glowing energy liquid column (y = 0.58 to 3.22 -> maxHeight = 2.64)
+          const maxLiquidHeight = 2.64;
+          const liquidGeo = new THREE.CylinderGeometry(0.72, 0.72, 1.0, 24);
+          liquidGeo.translate(0, 0.5, 0); // pivot cleanly at bottom!
+          const liquidMat = new THREE.MeshStandardMaterial({
+            color: 0xef4444,
+            emissive: 0xef4444,
+            emissiveIntensity: 0.55,
+            roughness: 0.22,
+            metalness: 0.08
+          });
+          const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
+          liquidMesh.position.y = 0.58;
+          liquidMesh.scale.y = 0.02;
+          group.add(liquidMesh);
+
+          // Glowing liquid surface meniscus ring
+          const meniscusMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+          const meniscus = new THREE.Mesh(new THREE.CylinderGeometry(0.725, 0.725, 0.04, 24), meniscusMat);
+          meniscus.position.y = 0.62;
+          group.add(meniscus);
+
+          // 6 animated rising glowing bubbles inside liquid
+          const bubbles = [];
+          const bubbleGeo = new THREE.SphereGeometry(0.065, 10, 10);
+          const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+          for (let b = 0; b < 6; b++) {
+            const bm = new THREE.Mesh(bubbleGeo, bubbleMat);
+            const angle = (b / 6) * Math.PI * 2;
+            const rad = 0.2 + (b % 3) * 0.16;
+            bm.position.set(Math.cos(angle) * rad, 0.7 + b * 0.3, Math.sin(angle) * rad);
+            group.add(bm);
+            bubbles.push({ mesh: bm, phase: b * 0.9, speed: 0.55 + (b % 3) * 0.22 });
+          }
+
+          // 5. Outer transparent glass vessel (renderOrder 5 so interior liquid stays crisp)
+          const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 2.74, 24, 1, true), glassMat);
+          glass.position.y = 1.95;
+          glass.renderOrder = 5;
+          group.add(glass);
+
+          // 6. Measurement Tick Rings etched at 25%, 50%, 75%, 100%
+          [0.25, 0.5, 0.75, 1.0].forEach(frac => {
+            const isHalf = frac === 0.5;
+            const tickMat = new THREE.MeshBasicMaterial({
+              color: isHalf ? 0xfacc15 : 0xe2e8f0,
+              transparent: true,
+              opacity: isHalf ? 0.92 : 0.65
+            });
+            const tick = new THREE.Mesh(
+              new THREE.TorusGeometry(0.855, isHalf ? 0.022 : 0.014, 8, 32),
+              tickMat
+            );
+            tick.rotation.x = Math.PI / 2;
+            tick.position.y = 0.58 + frac * maxLiquidHeight;
+            group.add(tick);
+          });
+
+          // 7. 4 Vertical Structural Struts around glass
+          for (let s = 0; s < 4; s++) {
+            const ang = (s * Math.PI) / 2 + Math.PI / 4;
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.82, 8), strutMat);
+            strut.position.set(Math.cos(ang) * 0.91, 1.95, Math.sin(ang) * 0.91);
+            strut.castShadow = true;
+            group.add(strut);
+          }
+
+          // 8. Top Flange, Domed Cap, Spinning Valve Wheel & Beacon Ring
+          const upperFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.92, 0.16, 24), flangeMat);
+          upperFlange.position.y = 3.36;
+          group.add(upperFlange);
+
+          const domeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.88, 0.34, 16), baseMat);
+          domeCap.position.y = 3.6;
+          domeCap.castShadow = true;
+          group.add(domeCap);
+
+          const beaconMat = new THREE.MeshStandardMaterial({
+            color: 0x38bdf8,
+            emissive: 0x38bdf8,
+            emissiveIntensity: 0.8,
+            roughness: 0.25
+          });
+          const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.06, 10, 24), beaconMat);
+          beaconRing.rotation.x = Math.PI / 2;
+          beaconRing.position.y = 3.62;
+          group.add(beaconRing);
+
+          // Pressure valve wheel on front top
+          const valveWheel = new THREE.Group();
+          valveWheel.position.set(0, 3.6, 0.72);
+          const wheelRim = new THREE.Mesh(
+            new THREE.TorusGeometry(0.18, 0.032, 8, 16),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 })
+          );
+          valveWheel.add(wheelRim);
+          const spoke1 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), flangeMat);
+          const spoke2 = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.34, 6), flangeMat);
+          spoke2.rotation.z = Math.PI / 2;
+          valveWheel.add(spoke1, spoke2);
+          group.add(valveWheel);
+
+          // 9. Front Base Digital Percentage Plaque
+          const plaque = this.createTankPlaqueTexture(cfg.code, '0%', '#38bdf8');
+          const plaqueMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.86, 0.43),
+            new THREE.MeshBasicMaterial({ map: plaque.tex })
+          );
+          plaqueMesh.position.set(0, 0.27, 1.03);
+          plaqueMesh.rotation.x = -0.14;
+          group.add(plaqueMesh);
+
+          this.scene.add(group);
+
+          this.tanks.push({
+            index: idx,
+            code: cfg.code,
+            group,
+            position: new THREE.Vector3(cfg.x, 0, cfg.z),
+            liquidMesh,
+            liquidMat,
+            meniscus,
+            bubbles,
+            beaconMat,
+            activeRingMat,
+            valveWheel,
+            plaque,
+            maxLiquidHeight,
+            currentRatio: 0.15 + idx * 0.15,
+            targetRatio: 0.15 + idx * 0.15,
+            stabilized: false,
+            lastDrawnPercent: -1
+          });
+        });
+      }
+
+      buildPipeNetwork() {
+        const pipeMetalMat = new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          roughness: 0.35,
+          metalness: 0.7
+        });
+
+        const addPipeWithNeonRings = (points, isCeiling) => {
+          const curve = new THREE.CatmullRomCurve3(points);
+          const tubeGeo = new THREE.TubeGeometry(curve, 24, isCeiling ? 0.13 : 0.11, 10, false);
+          const tube = new THREE.Mesh(tubeGeo, pipeMetalMat);
+          this.scene.add(tube);
+
+          // Luminous neon energy collars spaced along the pipe
+          const ringCount = isCeiling ? 7 : 5;
+          for (let i = 1; i < ringCount; i++) {
+            const t = i / ringCount;
+            const pt = curve.getPointAt(t);
+            const tangent = curve.getTangentAt(t);
+            const ringMat = new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x38bdf8,
+              emissiveIntensity: 0.65,
+              roughness: 0.2
+            });
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(isCeiling ? 0.165 : 0.145, 0.036, 8, 16),
+              ringMat
+            );
+            ring.position.copy(pt);
+            ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tangent);
+            this.scene.add(ring);
+            this.pipeSegments.push({ mat: ringMat, phase: t * Math.PI * 2 + (isCeiling ? 1.5 : 0) });
+          }
+        };
+
+        // Floor pipes from central workbench to each of the 4 tanks + ceiling riser arches
+        this.tanks.forEach((tank) => {
+          const tx = tank.position.x;
+          const tz = tank.position.z;
+
+          // Floor conduit
+          addPipeWithNeonRings([
+            new THREE.Vector3(tx * 0.25, 0.16, 0.35),
+            new THREE.Vector3(tx * 0.62, 0.14, (tz + 0.35) * 0.5),
+            new THREE.Vector3(tx, 0.18, tz + 0.85)
+          ], false);
+
+          // Ceiling riser from top of tank up to central power core
+          addPipeWithNeonRings([
+            new THREE.Vector3(tx, 3.75, tz),
+            new THREE.Vector3(tx, 5.55, tz),
+            new THREE.Vector3(tx * 0.52, 6.25, tz * 0.72),
+            new THREE.Vector3(0, 6.32, -1.25)
+          ], true);
+        });
+
+        // Central overhead neon power core ring
+        const hubMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.9,
+          roughness: 0.2
+        });
+        const ceilingHub = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.11, 12, 32), hubMat);
+        ceilingHub.rotation.x = Math.PI / 2;
+        ceilingHub.position.set(0, 6.3, -1.25);
+        this.scene.add(ceilingHub);
+        this.pipeSegments.push({ mat: hubMat, phase: 0 });
+      }
+
+      buildConfettiSystem() {
+        const geo = new THREE.BoxGeometry(0.14, 0.08, 0.02);
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          roughness: 0.35,
+          metalness: 0.1
+        });
+        this.confettiMesh = new THREE.InstancedMesh(geo, mat, this.confettiCount);
+        this.confettiMesh.frustumCulled = false;
+
+        const palette = [0xfacc15, 0x10b981, 0x38bdf8, 0xf43f5e, 0xa855f7, 0xfb923c];
+        for (let i = 0; i < this.confettiCount; i++) {
+          this.confettiMesh.setColorAt(i, new THREE.Color(palette[i % palette.length]));
+          this.confettiData.push({
+            pos: new THREE.Vector3(0, -10, 0),
+            vel: new THREE.Vector3(),
+            rot: new THREE.Euler(),
+            rotVel: new THREE.Vector3(),
+            life: 0
+          });
+          this._dummy.position.set(0, -10, 0);
+          this._dummy.scale.setScalar(0.001);
+          this._dummy.updateMatrix();
+          this.confettiMesh.setMatrixAt(i, this._dummy.matrix);
+        }
+        this.confettiMesh.instanceColor.needsUpdate = true;
+        this.confettiMesh.instanceMatrix.needsUpdate = true;
+        this.scene.add(this.confettiMesh);
+      }
+
+      /* --- Public Scene Controls called by Game Logic --- */
+      setTankLevel(tankIndex, ratio, stabilized = false) {
+        const tank = this.tanks[tankIndex];
+        if (!tank) return;
+        tank.targetRatio = Math.max(0, Math.min(1, ratio));
+        tank.stabilized = stabilized;
+        this.updateMainConsoleDisplay(tankIndex, Math.round(tank.targetRatio * 100), stabilized);
+      }
+
+      setActiveTank(tankIndex) {
+        this.activeTankIndex = tankIndex;
+        const tank = this.tanks[tankIndex];
+        if (tank) {
+          this.updateMainConsoleDisplay(tankIndex, Math.round(tank.targetRatio * 100), tank.stabilized);
+        }
+      }
+
+      resetRoomForNewGame() {
+        this.victoryMode = false;
+        this.tanks.forEach((tank) => {
+          tank.targetRatio = 0.15;
+          tank.stabilized = false;
+        });
+        this.setActiveTank(0);
+      }
+
+      triggerDeskButtonPress(btnIdx = 0) {
+        const b = this.deskButtons[btnIdx % this.deskButtons.length];
+        if (b) b.press = 1.0;
+      }
+
+      triggerSuccessEffect(tankIndex) {
+        if (this.tanks[tankIndex]) {
+          this.tanks[tankIndex].stabilized = true;
+        }
+        this.pipePulseTimer = 2.6;
+        this.spawnConfettiBurst(tankIndex);
+        this.deskButtons.forEach((b, i) => { b.press = 0.85 - i * 0.08; });
+      }
+
+      triggerErrorEffect() {
+        this.errorFlashTimer = 0.8;
+      }
+
+      setVictoryMode(enabled) {
+        this.victoryMode = enabled;
+        if (enabled) {
+          this.pipePulseTimer = 6.0;
+          this.tanks.forEach((t) => {
+            t.targetRatio = 1.0;
+            t.stabilized = true;
+          });
+          this.spawnConfettiBurst(-1);
+        }
+      }
+
+      spawnConfettiBurst(tankIndex) {
+        this.confettiActive = true;
+        const originX = tankIndex >= 0 && this.tanks[tankIndex] ? this.tanks[tankIndex].position.x * 0.55 : 0;
+        for (let i = 0; i < this.confettiCount; i++) {
+          const c = this.confettiData[i];
+          c.pos.set(
+            originX + (Math.random() - 0.5) * 4.5,
+            4.2 + Math.random() * 2.0,
+            -1.0 + (Math.random() - 0.5) * 3.0
+          );
+          c.vel.set(
+            (Math.random() - 0.5) * 3.2,
+            1.4 + Math.random() * 2.8,
+            (Math.random() - 0.5) * 2.4
+          );
+          c.rot.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+          c.rotVel.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+          c.life = 2.4 + Math.random() * 1.4;
+        }
+      }
+
+      updateMainConsoleDisplay(tankIndex, percent, stabilized) {
+        if (!this.mainDisplay) return;
+        const title = TANK_NAMES[tankIndex] ? TANK_NAMES[tankIndex].toUpperCase() : 'CENTRAL';
+        const color = stabilized || percent >= 75 ? '#10b981' : percent >= 35 ? '#f59e0b' : '#ef4444';
+        this.drawConsoleDisplay(this.mainDisplay.ctx, title, percent, color);
+        this.mainDisplay.tex.needsUpdate = true;
+      }
+
+      getLiquidColor(ratio, stabilized, outColor) {
+        if (stabilized) {
+          outColor.copy(this._colorCyan).lerp(this._colorGreen, 0.45);
+          return outColor;
+        }
+        if (ratio < 0.35) {
+          const t = ratio / 0.35;
+          outColor.copy(this._colorRed).lerp(this._colorAmber, t * 0.45);
+        } else if (ratio < 0.75) {
+          const t = (ratio - 0.35) / 0.4;
+          outColor.copy(this._colorAmber).lerp(this._colorGreen, t * 0.55);
+        } else {
+          const t = (ratio - 0.75) / 0.25;
+          outColor.copy(this._colorGreen).lerp(this._colorCyan, t);
+        }
+        return outColor;
+      }
+
+      update(delta, elapsed) {
+        const dt = Math.min(delta, 0.08);
+
+        // 1. Gentle smooth floating camera (subtle, comfortable perspective)
+        if (!this.reducedMotion) {
+          const targetCamX = Math.sin(elapsed * 0.38) * 0.28;
+          const targetCamY = this.baseCameraPos.y + Math.sin(elapsed * 0.55) * 0.1;
+          this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, targetCamX, 3.0, dt);
+          this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, targetCamY, 3.0, dt);
+          this.camera.lookAt(this._lookTarget);
+        }
+
+        // 2. Update 4 Energy Tanks (liquid level damping, dynamic colors, bubbles, plaque)
+        this.tanks.forEach((tank, idx) => {
+          const prevRatio = tank.currentRatio;
+          tank.currentRatio = THREE.MathUtils.damp(tank.currentRatio, tank.targetRatio, 6.0, dt);
+          const displayHeight = Math.max(0.02, tank.currentRatio * tank.maxLiquidHeight);
+          tank.liquidMesh.scale.y = displayHeight;
+          tank.meniscus.position.y = 0.58 + displayHeight;
+          tank.meniscus.visible = tank.currentRatio > 0.015;
+
+          // Spin valve wheel while filling/draining
+          const vel = tank.currentRatio - prevRatio;
+          if (Math.abs(vel) > 0.0004) {
+            tank.valveWheel.rotation.z -= vel * 18;
+          }
+
+          // Dynamic liquid color: Red (low) -> Yellow/Amber (charging) -> Green/Cyan (stabilized)
+          this.getLiquidColor(tank.currentRatio, tank.stabilized, this._colorA);
+          if (this.errorFlashTimer > 0 && idx === this.activeTankIndex) {
+            this._colorA.lerp(this._colorAmber, 0.65);
+          }
+          tank.liquidMat.color.lerp(this._colorA, Math.min(1, dt * 8));
+          tank.liquidMat.emissive.copy(tank.liquidMat.color);
+          tank.beaconMat.color.copy(tank.liquidMat.color);
+          tank.beaconMat.emissive.copy(tank.liquidMat.color);
+
+          // Highlight active tank floor ring
+          const targetRingOp = idx === this.activeTankIndex && !this.victoryMode ? 0.78 + Math.sin(elapsed * 4) * 0.16 : (this.victoryMode ? 0.65 : 0.0);
+          tank.activeRingMat.opacity = THREE.MathUtils.damp(tank.activeRingMat.opacity, targetRingOp, 7, dt);
+          tank.activeRingMat.color.copy(this.victoryMode ? this._colorGold : tank.liquidMat.color);
+
+          // Animate rising bubbles inside liquid
+          tank.bubbles.forEach((b) => {
+            if (tank.currentRatio < 0.06) {
+              b.mesh.visible = false;
+              return;
+            }
+            b.mesh.visible = true;
+            const cycle = ((elapsed * b.speed + b.phase) % 1);
+            b.mesh.position.y = 0.64 + cycle * Math.max(0.1, displayHeight - 0.14);
+          });
+
+          // Update front plaque text only when integer percentage changes
+          const pct = Math.round(tank.currentRatio * 100);
+          if (pct !== tank.lastDrawnPercent) {
+            tank.lastDrawnPercent = pct;
+            const hex = '#' + tank.liquidMat.color.getHexString();
+            this.drawTankPlaque(tank.plaque.ctx, tank.code, `${pct}%`, hex);
+            tank.plaque.tex.needsUpdate = true;
+          }
+        });
+
+        // 3. Workbench tactile buttons spring return & rotary dials
+        this.deskButtons.forEach((btn) => {
+          btn.press = THREE.MathUtils.damp(btn.press, 0, 10, dt);
+          btn.cap.position.y = btn.baseY - btn.press * 0.042;
+          btn.mat.emissiveIntensity = 0.35 + btn.press * 0.9;
+        });
+
+        const activeTank = this.tanks[this.activeTankIndex];
+        if (activeTank) {
+          const dialAngle = -Math.PI * 0.7 + activeTank.currentRatio * Math.PI * 1.4;
+          this.deskKnobs.forEach((k) => {
+            k.rotation.y = THREE.MathUtils.damp(k.rotation.y, dialAngle, 6, dt);
+          });
+        }
+
+        // 4. Neon Energy Pipes Pulsing
+        if (this.pipePulseTimer > 0) {
+          this.pipePulseTimer = Math.max(0, this.pipePulseTimer - dt);
+        }
+        if (this.errorFlashTimer > 0) {
+          this.errorFlashTimer = Math.max(0, this.errorFlashTimer - dt);
+        }
+
+        const isCelebrating = this.pipePulseTimer > 0 || this.victoryMode;
+        this.pipeSegments.forEach((seg) => {
+          if (isCelebrating) {
+            const wave = 0.5 + 0.5 * Math.sin(elapsed * 9.5 - seg.phase * 2.2);
+            this._colorA.copy(this._colorCyan).lerp(this._colorGold, wave);
+            seg.mat.color.copy(this._colorA);
+            seg.mat.emissive.copy(this._colorA);
+            seg.mat.emissiveIntensity = 0.95 + wave * 1.35;
+          } else {
+            const gentle = 0.5 + 0.5 * Math.sin(elapsed * 2.0 - seg.phase);
+            seg.mat.color.copy(this._colorPipeIdle);
+            seg.mat.emissive.copy(this._colorPipeIdle);
+            seg.mat.emissiveIntensity = 0.35 + gentle * 0.35;
+          }
+        });
+
+        // 5. 3D Confetti Physics Update
+        if (this.confettiActive) {
+          let anyAlive = false;
+          for (let i = 0; i < this.confettiCount; i++) {
+            const c = this.confettiData[i];
+            if (c.life > 0) {
+              anyAlive = true;
+              c.life -= dt;
+              c.vel.y -= 5.2 * dt; // gravity
+              c.pos.addScaledVector(c.vel, dt);
+              c.rot.x += c.rotVel.x * dt;
+              c.rot.y += c.rotVel.y * dt;
+              c.rot.z += c.rotVel.z * dt;
+
+              const scale = Math.min(1, c.life * 2);
+              this._dummy.position.copy(c.pos);
+              this._dummy.rotation.copy(c.rot);
+              this._dummy.scale.setScalar(scale);
+              this._dummy.updateMatrix();
+              this.confettiMesh.setMatrixAt(i, this._dummy.matrix);
+            } else if (this.victoryMode && Math.random() < 0.03) {
+              // Continuous joyful confetti on victory screen
+              c.pos.set((Math.random() - 0.5) * 9, 5.8 + Math.random(), -1.2 + (Math.random() - 0.5) * 3);
+              c.vel.set((Math.random() - 0.5) * 1.4, -0.5, (Math.random() - 0.5) * 1.2);
+              c.life = 3.2;
+              anyAlive = true;
+            } else {
+              this._dummy.position.set(0, -10, 0);
+              this._dummy.scale.setScalar(0.001);
+              this._dummy.updateMatrix();
+              this.confettiMesh.setMatrixAt(i, this._dummy.matrix);
+            }
+          }
+          this.confettiMesh.instanceMatrix.needsUpdate = true;
+          if (!anyAlive && !this.victoryMode) {
+            this.confettiActive = false;
+          }
+        }
+      }
+
+      afterDraw(cb) {
+        const gl = this.renderer.getContext();
+        if (gl && typeof gl.fenceSync === 'function') {
+          const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+          gl.flush();
+          const poll = () => {
+            if (this.isDisposed) return;
+            const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+            if (state === gl.UNSIGNALED) {
+              this.frameId = window.setTimeout(poll, 5);
+            } else {
+              if (sync) gl.deleteSync(sync);
+              this.frameId = window.setTimeout(cb, 80);
+            }
+          };
+          this.frameId = window.setTimeout(poll, 5);
+        } else {
+          this.frameId = window.setTimeout(cb, 80);
+        }
+      }
+
+      startLoop() {
+        const tick = () => {
+          if (this.isDisposed || !this.renderer) return;
+          const delta = this.clock.getDelta();
+          const elapsed = this.clock.getElapsedTime();
+          this.update(delta, elapsed);
+          this.renderer.render(this.scene, this.camera);
+          if (this.isSoftwareGl) {
+            this.afterDraw(tick);
+          } else {
+            this.frameId = requestAnimationFrame(tick);
+          }
+        };
+        tick();
+      }
+
+      onResize() {
+        if (!this.renderer || !this.camera) return;
+        const w = this.container.clientWidth || window.innerWidth;
+        const h = this.container.clientHeight || window.innerHeight;
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h);
+      }
+    }
+
+    /* =========================================================================
+       4. GAME CONTROLLER & UI BINDINGS
+       ========================================================================= */
+    const scene3D = new ControlRoom3D(document.getElementById('scene-container'));
+
+    const state = {
+      screen: 'start', // 'start' | 'playing' | 'victory'
+      level: 1,
+      studentName: '',
+      missions: [],
+      currentIndex: 0,
+      firstTryCorrectCount: 0,
+      solvedCount: 0,
+      currentStreak: 0,
+      attemptedCurrent: false,
+      missionSolved: false,
+      currentCalValue: 0,
+      dockCollapsed: false
+    };
+
+    /* =========================================================================
+       4B. ACHIEVEMENTS & COLLECTIBLE EMBLEMS MANAGER (localStorage)
+       ========================================================================= */
+    const ACHIEVEMENTS_STORAGE_KEY = 'sala_tecnica_achievements_v1';
+
+    const BADGE_DEFINITIONS = [
+      {
+        id: 'first_hit',
+        title: 'Primeira Faísca',
+        desc: 'Acerte sua primeira missão na sala técnica.',
+        bg: '#fef3c7',
+        accent: '#d97706',
+        target: 1,
+        getProgress: (p) => p.totalSolved,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#f59e0b" stroke="#92400e" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+      },
+      {
+        id: 'streak_3',
+        title: 'Trio de Energia',
+        desc: 'Acerte 3 missões seguidas logo de primeira.',
+        bg: '#e0f2fe',
+        accent: '#0284c7',
+        target: 3,
+        getProgress: (p) => p.bestStreak,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#38bdf8" stroke="#0369a1" stroke-width="1.6"/><path d="M8 14l2.5-5 2.5 3.5L16 8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      },
+      {
+        id: 'calibrator_3',
+        title: 'Calibrador Preciso',
+        desc: 'Conclua 3 calibrações no tanque 3D.',
+        bg: '#dcfce7',
+        accent: '#059669',
+        target: 3,
+        getProgress: (p) => p.totalCalibrations,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="3" fill="#ffffff" stroke="#047857" stroke-width="1.8"/><rect x="8" y="10" width="8" height="9" rx="1.5" fill="#10b981"/><line x1="6" y1="9" x2="10" y2="9" stroke="#047857" stroke-width="1.6"/><line x1="6" y1="14" x2="10" y2="14" stroke="#047857" stroke-width="1.6"/></svg>'
+      },
+      {
+        id: 'level1_clear',
+        title: 'Mestre da Metade',
+        desc: 'Complete uma partida no Nível 1 (4º Ano).',
+        bg: '#dbeafe',
+        accent: '#2563eb',
+        target: 1,
+        getProgress: (p) => p.level1Completed,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.8"/><path d="M12 3a9 9 0 0 1 0 18V3z" fill="#3b82f6"/></svg>'
+      },
+      {
+        id: 'level2_clear',
+        title: 'Engenheiro EF05MA06',
+        desc: 'Complete uma partida no Nível 2 (5º Ano).',
+        bg: '#ede9fe',
+        accent: '#7c3aed',
+        target: 1,
+        getProgress: (p) => p.level2Completed,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#8b5cf6" stroke="#5b21b6" stroke-width="1.6"/><circle cx="12" cy="12" r="3.6" fill="#ffffff"/></svg>'
+      },
+      {
+        id: 'three_stars',
+        title: 'Mente de Ouro',
+        desc: 'Conquiste 3 estrelas ao terminar uma partida.',
+        bg: '#fef9c3',
+        accent: '#ca8a04',
+        target: 1,
+        getProgress: (p) => p.threeStarRuns,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><path d="M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21 7 14.2 2 9.3l6.9-1L12 2z" fill="#eab308" stroke="#854d0e" stroke-width="1.5" stroke-linejoin="round"/></svg>'
+      },
+      {
+        id: 'perfect_8',
+        title: 'Precisão Perfeita',
+        desc: 'Acerte todas as 8 missões de primeira na partida.',
+        bg: '#ffe4e6',
+        accent: '#e11d48',
+        target: 1,
+        getProgress: (p) => p.perfectRuns,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="#fda4af" stroke="#be123c" stroke-width="1.6"/><circle cx="12" cy="12" r="5" fill="#ffffff" stroke="#be123c" stroke-width="1.5"/><circle cx="12" cy="12" r="2" fill="#e11d48"/></svg>'
+      },
+      {
+        id: 'total_20',
+        title: 'Veterano da Central',
+        desc: 'Acumule 20 missões concluídas na sala técnica.',
+        bg: '#ccfbf1',
+        accent: '#0f766e',
+        target: 20,
+        getProgress: (p) => p.totalSolved,
+        svg: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none"><path d="M12 2l7 4v6c0 5-3.2 8.6-7 10-3.8-1.4-7-5-7-10V6l7-4z" fill="#14b8a6" stroke="#115e59" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 12l2 2 4-4" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+      }
+    ];
+
+    const AchievementManager = (() => {
+      const defaultProfile = () => ({
+        totalSolved: 0,
+        totalCalibrations: 0,
+        bestStreak: 0,
+        level1Completed: 0,
+        level2Completed: 0,
+        threeStarRuns: 0,
+        perfectRuns: 0,
+        unlockedIds: []
+      });
+
+      let profile = defaultProfile();
+      let toastQueue = [];
+      let toastTimer = null;
+
+      function load() {
+        try {
+          const raw = localStorage.getItem(ACHIEVEMENTS_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            profile = { ...defaultProfile(), ...parsed };
+            if (!Array.isArray(profile.unlockedIds)) profile.unlockedIds = [];
+          }
+        } catch {
+          profile = defaultProfile();
+        }
+      }
+
+      function save() {
+        try {
+          localStorage.setItem(ACHIEVEMENTS_STORAGE_KEY, JSON.stringify(profile));
+        } catch {}
+      }
+
+      function evaluateUnlocks(playChime = true) {
+        const newlyUnlocked = [];
+        BADGE_DEFINITIONS.forEach(badge => {
+          if (!profile.unlockedIds.includes(badge.id)) {
+            if (badge.getProgress(profile) >= badge.target) {
+              profile.unlockedIds.push(badge.id);
+              newlyUnlocked.push(badge);
+            }
+          }
+        });
+        save();
+        updateCounterUI();
+        if (newlyUnlocked.length > 0) {
+          newlyUnlocked.forEach(b => toastQueue.push(b));
+          showNextToast(playChime);
+        }
+      }
+
+      function showNextToast(playChime = true) {
+        if (toastTimer || toastQueue.length === 0) return;
+        const badge = toastQueue.shift();
+        const toastEl = document.getElementById('achievement-toast');
+        const emblemEl = document.getElementById('toast-emblem');
+        const titleEl = document.getElementById('toast-title');
+        if (!toastEl || !emblemEl || !titleEl) return;
+
+        emblemEl.style.background = badge.bg;
+        emblemEl.innerHTML = badge.svg;
+        titleEl.textContent = badge.title;
+        toastEl.classList.add('visible');
+        if (playChime) AudioEngine.playBadgeUnlock();
+
+        toastTimer = window.setTimeout(() => {
+          toastEl.classList.remove('visible');
+          toastTimer = window.setTimeout(() => {
+            toastTimer = null;
+            showNextToast(playChime);
+          }, 320);
+        }, 3400);
+      }
+
+      function updateCounterUI() {
+        const topCount = document.getElementById('top-badges-count');
+        if (topCount) {
+          topCount.textContent = `(${profile.unlockedIds.length}/${BADGE_DEFINITIONS.length})`;
+        }
+      }
+
+      function renderPanel() {
+        const grid = document.getElementById('badges-grid');
+        if (!grid) return;
+        document.getElementById('ach-unlocked-count').textContent =
+          `${profile.unlockedIds.length} / ${BADGE_DEFINITIONS.length}`;
+        document.getElementById('ach-total-hits').textContent = String(profile.totalSolved);
+        document.getElementById('ach-best-streak').textContent = String(profile.bestStreak);
+
+        grid.innerHTML = '';
+        BADGE_DEFINITIONS.forEach(badge => {
+          const unlocked = profile.unlockedIds.includes(badge.id);
+          const rawProg = badge.getProgress(profile);
+          const clamped = Math.min(badge.target, rawProg);
+          const pct = Math.round((clamped / badge.target) * 100);
+
+          const card = document.createElement('div');
+          card.className = `badge-card ${unlocked ? 'unlocked' : 'locked'}`;
+
+          const med = document.createElement('div');
+          med.className = 'badge-medallion';
+          if (unlocked) med.style.background = badge.bg;
+          med.innerHTML = badge.svg;
+
+          const info = document.createElement('div');
+          info.className = 'badge-info';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'badge-top-row';
+          const title = document.createElement('div');
+          title.className = 'badge-title';
+          title.textContent = badge.title;
+
+          const status = document.createElement('span');
+          status.className = `badge-state-text ${unlocked ? 'earned' : 'pending'}`;
+          status.textContent = unlocked ? '✓ Desbloqueado' : `${clamped} / ${badge.target}`;
+          topRow.append(title, status);
+
+          const desc = document.createElement('div');
+          desc.className = 'badge-desc';
+          desc.textContent = badge.desc;
+
+          const track = document.createElement('div');
+          track.className = 'badge-progress-track';
+          track.setAttribute('aria-hidden', 'true');
+          const fill = document.createElement('div');
+          fill.className = 'badge-progress-fill';
+          fill.style.width = `${pct}%`;
+          track.appendChild(fill);
+
+          info.append(topRow, desc, track);
+          card.append(med, info);
+          grid.appendChild(card);
+        });
+      }
+
+      load();
+
+      return {
+        initUI() {
+          updateCounterUI();
+          renderPanel();
+        },
+        recordMissionSolved(mission, wasFirstTry, currentStreak) {
+          profile.totalSolved += 1;
+          if (mission.type === 'calibrate') {
+            profile.totalCalibrations += 1;
+          }
+          if (wasFirstTry && currentStreak > profile.bestStreak) {
+            profile.bestStreak = currentStreak;
+          }
+          evaluateUnlocks(true);
+        },
+        recordMatchComplete(level, starsEarned, firstTryCount) {
+          if (level === 1) profile.level1Completed += 1;
+          if (level === 2) profile.level2Completed += 1;
+          if (starsEarned === 3) profile.threeStarRuns += 1;
+          if (firstTryCount === 8) profile.perfectRuns += 1;
+          // Slightly delay toast chime so victory fanfare shines first
+          window.setTimeout(() => evaluateUnlocks(false), 650);
+        },
+        openPanel() {
+          renderPanel();
+          document.getElementById('achievements-overlay').classList.remove('hidden');
+        },
+        closePanel() {
+          document.getElementById('achievements-overlay').classList.add('hidden');
+        },
+        resetAll() {
+          profile = defaultProfile();
+          save();
+          updateCounterUI();
+          renderPanel();
+        },
+        getNarrationSummary() {
+          const unlockedNames = BADGE_DEFINITIONS
+            .filter(b => profile.unlockedIds.includes(b.id))
+            .map(b => b.title);
+          if (unlockedNames.length === 0) {
+            return `Painel de conquistas. Você ainda não desbloqueou emblemas. Complete missões para colecionar todos os oito emblemas da sala técnica!`;
+          }
+          return `Painel de conquistas. Você desbloqueou ${unlockedNames.length} de ${BADGE_DEFINITIONS.length} emblemas: ${unlockedNames.join(', ')}.`;
+        }
+      };
+    })();
+
+    // DOM Elements
+    const elStartOverlay = document.getElementById('start-overlay');
+    const elVictoryOverlay = document.getElementById('victory-overlay');
+    const elAchievementsOverlay = document.getElementById('achievements-overlay');
+    const elDockWrapper = document.getElementById('gameplay-dock-wrapper');
+    const elTopProgress = document.getElementById('top-progress');
+    const elHudLevel = document.getElementById('hud-level-label');
+    const elHudMissionNum = document.getElementById('hud-mission-num');
+    const elHudScoreNum = document.getElementById('hud-score-num');
+    const elBtnHome = document.getElementById('btn-home');
+    const elBtnTopSpeak = document.getElementById('btn-top-speak');
+    const elBtnDockSpeak = document.getElementById('btn-dock-speak');
+    const elBtnToggleSfx = document.getElementById('btn-toggle-sfx');
+    const elSfxIcon = document.getElementById('sfx-icon');
+    const elSfxLabel = document.getElementById('sfx-label');
+    const elStudentInput = document.getElementById('student-name-input');
+    const elLevelBtn1 = document.getElementById('level-btn-1');
+    const elLevelBtn2 = document.getElementById('level-btn-2');
+    const elBtnCollapse = document.getElementById('btn-collapse-dock');
+    const elCollapseLabel = document.getElementById('collapse-label');
+
+    const elMissionType = document.getElementById('mission-type-label');
+    const elMissionTank = document.getElementById('mission-tank-label');
+    const elMissionStudent = document.getElementById('mission-student-label');
+    const elMissionPrompt = document.getElementById('mission-prompt');
+    const elBtnHint = document.getElementById('btn-hint');
+    const elHintBox = document.getElementById('hint-box');
+    const elHintText = document.getElementById('hint-text');
+    const elFractionVisual = document.getElementById('fraction-visual');
+
+    const elCalArea = document.getElementById('calibrate-area');
+    const elCalCurrentVal = document.getElementById('cal-current-val');
+    const elCalTotalVal = document.getElementById('cal-total-val');
+    const elCalUnit = document.getElementById('cal-unit');
+    const elCalUnitMax = document.getElementById('cal-unit-max');
+    const elCalBarFill = document.getElementById('cal-bar-fill');
+    const elCalStatusText = document.getElementById('cal-status-text');
+    const elStepGroup = document.getElementById('step-buttons-group');
+    const elBtnConfirm = document.getElementById('btn-confirm-level');
+
+    const elOptionsGrid = document.getElementById('options-grid');
+    const elFeedbackRow = document.getElementById('feedback-row');
+    const elFeedbackMsg = document.getElementById('feedback-message');
+    const elBtnNext = document.getElementById('btn-next-mission');
+
+    // Restore optional student name locally if saved before
+    try {
+      const savedName = localStorage.getItem('sala_tecnica_student_name');
+      if (savedName) elStudentInput.value = savedName;
+    } catch {}
+
+    function setSpeakingUI(isSpeaking) {
+      elBtnTopSpeak.classList.toggle('speaking', isSpeaking);
+    }
+
+    function getCurrentNarrationText() {
+      if (state.screen === 'start') {
+        return 'Bem-vindo à Sala Técnica: Missão Porcentagem! Escolha o nível do quarto ou quinto ano e clique em Começar Missão para calibrar os tanques de energia.';
+      }
+      if (state.screen === 'victory') {
+        const who = state.studentName ? `${state.studentName}, ` : '';
+        return `Parabéns, ${who}missão cumprida! Você completou todas as oito missões e estabilizou a sala técnica.`;
+      }
+      const m = state.missions[state.currentIndex];
+      if (!m) return '';
+      let extra = '';
+      if (m.type === 'calibrate') {
+        extra = `Use os botões para ajustar o nível do tanque e depois clique em Confirmar Nível.`;
+      } else {
+        extra = `Escolha uma das três opções: ${m.options.join(', ')}.`;
+      }
+      return `Missão ${state.currentIndex + 1} de 8. ${m.prompt} ${extra}`;
+    }
+
+    function selectLevel(lvl) {
+      AudioEngine.playClick();
+      state.level = lvl;
+      elLevelBtn1.classList.toggle('selected', lvl === 1);
+      elLevelBtn1.setAttribute('aria-checked', String(lvl === 1));
+      elLevelBtn2.classList.toggle('selected', lvl === 2);
+      elLevelBtn2.setAttribute('aria-checked', String(lvl === 2));
+    }
+
+    function startNewGame() {
+      AudioEngine.playSuccess();
+      AudioEngine.stopSpeech();
+      state.studentName = elStudentInput.value.trim();
+      try {
+        localStorage.setItem('sala_tecnica_student_name', state.studentName);
+      } catch {}
+
+      state.screen = 'playing';
+      state.missions = buildMissionSet(state.level);
+      state.currentIndex = 0;
+      state.firstTryCorrectCount = 0;
+      state.solvedCount = 0;
+      state.currentStreak = 0;
+      state.dockCollapsed = false;
+      elDockWrapper.classList.remove('collapsed');
+      elCollapseLabel.textContent = '▾ Esconder Painel';
+
+      elStartOverlay.classList.add('hidden');
+      elVictoryOverlay.classList.add('hidden');
+      elDockWrapper.classList.remove('hidden');
+      elTopProgress.style.visibility = 'visible';
+      elBtnHome.style.display = 'inline-flex';
+      elHudLevel.textContent = state.level === 1 ? 'Nível 1 (4º Ano)' : 'Nível 2 (5º Ano)';
+      elMissionStudent.textContent = state.studentName ? `Eng. ${state.studentName}` : 'Engenheiro(a)';
+
+      scene3D.resetRoomForNewGame();
+      loadMission(0);
+    }
+
+    function goHome() {
+      AudioEngine.playClick();
+      AudioEngine.stopSpeech();
+      state.screen = 'start';
+      scene3D.setVictoryMode(false);
+      elStartOverlay.classList.remove('hidden');
+      elVictoryOverlay.classList.add('hidden');
+      elDockWrapper.classList.add('hidden');
+      elTopProgress.style.visibility = 'hidden';
+      elBtnHome.style.display = 'none';
+    }
+
+    function renderHintVisual(hint) {
+      elHintText.textContent = hint.text;
+      elFractionVisual.innerHTML = '';
+      if (hint.parts && hint.parts > 0) {
+        const bar = document.createElement('div');
+        bar.className = 'fraction-bar';
+        bar.setAttribute('aria-label', hint.caption);
+        for (let i = 0; i < hint.parts; i++) {
+          const seg = document.createElement('div');
+          seg.className = 'fraction-seg' + (i < hint.filled ? ' filled' : '');
+          bar.appendChild(seg);
+        }
+        const cap = document.createElement('span');
+        cap.className = 'fraction-caption';
+        cap.textContent = hint.caption;
+        elFractionVisual.appendChild(bar);
+        elFractionVisual.appendChild(cap);
+      }
+    }
+
+    function updateCalibrationUI(mission) {
+      const ratio = mission.total > 0 ? state.currentCalValue / mission.total : 0;
+      const pct = Math.round(ratio * 100);
+      elCalCurrentVal.textContent = String(state.currentCalValue);
+      elCalBarFill.style.width = `${pct}%`;
+
+      if (ratio < 0.35) {
+        elCalBarFill.style.backgroundColor = '#ef4444';
+        elCalStatusText.style.color = '#b91c1c';
+        elCalStatusText.textContent = '▲ Nível Baixo';
+      } else if (ratio < 0.75) {
+        elCalBarFill.style.backgroundColor = '#f59e0b';
+        elCalStatusText.style.color = '#b45309';
+        elCalStatusText.textContent = '◆ Carregando';
+      } else {
+        elCalBarFill.style.backgroundColor = '#059669';
+        elCalStatusText.style.color = '#047857';
+        elCalStatusText.textContent = '● Estabilizado';
+      }
+
+      scene3D.setTankLevel(mission.tankIndex, ratio, state.missionSolved);
+    }
+
+    function loadMission(index) {
+      const mission = state.missions[index];
+      if (!mission) return;
+
+      AudioEngine.stopSpeech();
+      state.currentIndex = index;
+      state.attemptedCurrent = false;
+      state.missionSolved = false;
+      state.currentCalValue = 0;
+
+      // Update Top HUD & Header
+      elHudMissionNum.textContent = String(index + 1);
+      elHudScoreNum.textContent = String(state.solvedCount);
+      elMissionType.textContent = mission.typeLabel;
+      elMissionTank.textContent = TANK_NAMES[mission.tankIndex];
+      elMissionPrompt.innerHTML = mission.prompt;
+
+      // Reset hint & feedback
+      elHintBox.classList.remove('visible');
+      elBtnHint.setAttribute('aria-expanded', 'false');
+      renderHintVisual(mission.hint);
+
+      elFeedbackRow.className = 'feedback-row';
+      elBtnNext.style.display = 'none';
+
+      // Set active 3D tank
+      scene3D.setActiveTank(mission.tankIndex);
+
+      if (mission.type === 'calibrate') {
+        elCalArea.style.display = 'flex';
+        elOptionsGrid.style.display = 'none';
+        elCalTotalVal.textContent = String(mission.total);
+        elCalUnit.textContent = mission.shortUnit;
+        elCalUnitMax.textContent = mission.shortUnit;
+        elBtnConfirm.disabled = false;
+
+        // Build step buttons
+        elStepGroup.innerHTML = '';
+        mission.steps.forEach((step, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `btn-step ${step < 0 ? 'minus' : 'plus'}`;
+          btn.textContent = step > 0 ? `+${step}` : String(step);
+          btn.setAttribute('aria-label', step > 0 ? `Adicionar ${step} ${mission.unit}` : `Retirar ${Math.abs(step)} ${mission.unit}`);
+          btn.addEventListener('click', () => {
+            if (state.missionSolved) return;
+            const nextVal = Math.max(0, Math.min(mission.total, state.currentCalValue + step));
+            if (nextVal !== state.currentCalValue) {
+              state.currentCalValue = nextVal;
+              const ratio = state.currentCalValue / mission.total;
+              if (step > 0) AudioEngine.playFill(ratio);
+              else AudioEngine.playDrain(ratio);
+              scene3D.triggerDeskButtonPress(idx);
+              updateCalibrationUI(mission);
+              // Clear previous retry message once student adjusts
+              if (elFeedbackRow.classList.contains('retry')) {
+                elFeedbackRow.className = 'feedback-row';
+              }
+            } else {
+              AudioEngine.playClick();
+            }
+          });
+          elStepGroup.appendChild(btn);
+        });
+
+        updateCalibrationUI(mission);
+      } else {
+        // 'choice' or 'equivalence'
+        elCalArea.style.display = 'none';
+        elOptionsGrid.style.display = 'grid';
+        elOptionsGrid.innerHTML = '';
+
+        // For equivalence, visually show the exact percentage in the 3D tank!
+        // For choice, show a low pulsing standby level until solved.
+        if (mission.type === 'equivalence') {
+          scene3D.setTankLevel(mission.tankIndex, mission.percent / 100, false);
+        } else {
+          scene3D.setTankLevel(mission.tankIndex, 0.22, false);
+        }
+
+        mission.options.forEach((optLabel, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'option-btn';
+          btn.textContent = optLabel;
+          btn.addEventListener('click', () => handleOptionAnswer(mission, optLabel, btn, idx));
+          elOptionsGrid.appendChild(btn);
+        });
+      }
+    }
+
+    function handleCalibrationConfirm() {
+      const mission = state.missions[state.currentIndex];
+      if (!mission || state.missionSolved) return;
+      scene3D.triggerDeskButtonPress(4);
+
+      if (state.currentCalValue === mission.targetValue) {
+        onMissionSuccess(mission);
+      } else {
+        state.attemptedCurrent = true;
+        state.currentStreak = 0;
+        AudioEngine.playError();
+        scene3D.triggerErrorEffect();
+        const directionHint = state.currentCalValue < mission.targetValue
+          ? 'O tanque ainda está abaixo da medida. Tente adicionar mais!'
+          : 'O tanque passou um pouco da medida. Tente diminuir um pouco!';
+        showRetryFeedback(`Quase lá! ${directionHint} Se quiser, abra a Dica do Engenheiro.`);
+      }
+    }
+
+    function handleOptionAnswer(mission, selectedLabel, btnEl, btnIdx) {
+      if (state.missionSolved) return;
+      scene3D.triggerDeskButtonPress(btnIdx + 1);
+
+      if (selectedLabel === mission.correctLabel) {
+        btnEl.classList.add('correct');
+        onMissionSuccess(mission);
+      } else {
+        state.attemptedCurrent = true;
+        state.currentStreak = 0;
+        btnEl.classList.add('wrong');
+        btnEl.disabled = true;
+        AudioEngine.playError();
+        scene3D.triggerErrorEffect();
+        showRetryFeedback('Quase lá! Que tal olhar a Dica do Engenheiro e tentar outra opção?');
+      }
+    }
+
+    function showRetryFeedback(message) {
+      elFeedbackRow.className = 'feedback-row visible retry';
+      elFeedbackMsg.textContent = message;
+      elBtnNext.style.display = 'none';
+    }
+
+    function onMissionSuccess(mission) {
+      state.missionSolved = true;
+      state.solvedCount += 1;
+      const wasFirstTry = !state.attemptedCurrent;
+      if (wasFirstTry) {
+        state.firstTryCorrectCount += 1;
+        state.currentStreak += 1;
+      } else {
+        state.currentStreak = 0;
+      }
+
+      elHudScoreNum.textContent = String(state.solvedCount);
+      AudioEngine.playSuccess();
+      AchievementManager.recordMissionSolved(mission, wasFirstTry, state.currentStreak);
+
+      // Disable controls while celebrating
+      if (mission.type === 'calibrate') {
+        elBtnConfirm.disabled = true;
+        elStepGroup.querySelectorAll('button').forEach(b => { b.disabled = true; });
+        elCalStatusText.style.color = '#047857';
+        elCalStatusText.textContent = '✓ Calibrado!';
+        elCalBarFill.style.backgroundColor = '#059669';
+      } else {
+        elOptionsGrid.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      }
+
+      // Fill tank to the solved percentage & pulse neon pipes + 3D confetti!
+      scene3D.setTankLevel(mission.tankIndex, mission.percent / 100, true);
+      scene3D.triggerSuccessEffect(mission.tankIndex);
+
+      elFeedbackRow.className = 'feedback-row visible success';
+      elFeedbackMsg.textContent = `Muito bem! ${mission.explanation}`;
+      elBtnNext.style.display = 'inline-flex';
+      elBtnNext.textContent = state.currentIndex < state.missions.length - 1
+        ? 'Próxima Missão →'
+        : 'Ver Resultado Final →';
+    }
+
+    function showVictoryScreen() {
+      state.screen = 'victory';
+      AudioEngine.stopSpeech();
+
+      const starsEarned = state.firstTryCorrectCount >= 7 ? 3 : state.firstTryCorrectCount >= 5 ? 2 : 1;
+      if (starsEarned === 3) {
+        AudioEngine.playThreeStarFanfare();
+      } else {
+        AudioEngine.playVictory();
+      }
+      AchievementManager.recordMatchComplete(state.level, starsEarned, state.firstTryCorrectCount);
+      scene3D.setVictoryMode(true);
+
+      elDockWrapper.classList.add('hidden');
+      elVictoryOverlay.classList.remove('hidden');
+
+      const who = state.studentName ? `, ${state.studentName}` : '';
+      document.getElementById('victory-title').textContent = `Missão Cumprida${who}!`;
+      document.getElementById('victory-level-kicker').textContent =
+        state.level === 1 ? 'Nível 1 — 4º Ano Concluído' : 'Nível 2 — 5º Ano (BNCC EF05MA06) Concluído';
+      document.getElementById('victory-subtitle').textContent =
+        starsEarned === 3
+          ? 'Trabalho brilhante de engenharia! Todos os tanques da sala técnica estão 100% estabilizados.'
+          : starsEarned === 2
+            ? 'Excelente trabalho! Você dominou as calibrações e estabilizou todos os tanques de energia.'
+            : 'Parabéns por concluir todas as missões! Pratique mais uma vez para conquistar as 3 estrelas.';
+
+      document.getElementById('stat-completed').textContent = `${state.solvedCount} / 8`;
+      document.getElementById('stat-first-try').textContent = `${state.firstTryCorrectCount} / 8`;
+      document.getElementById('stat-stars-text').textContent =
+        starsEarned === 1 ? '1 Estrela' : `${starsEarned} Estrelas`;
+
+      const starsContainer = document.getElementById('victory-stars');
+      starsContainer.innerHTML = '';
+      for (let s = 1; s <= 3; s++) {
+        const earned = s <= starsEarned;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'currentColor');
+        svg.setAttribute('class', `star-icon ${earned ? 'earned' : 'empty'}`);
+        svg.setAttribute('aria-hidden', 'true');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z');
+        svg.appendChild(path);
+        starsContainer.appendChild(svg);
+      }
+    }
+
+    /* --- Event Listeners --- */
+    elLevelBtn1.addEventListener('click', () => selectLevel(1));
+    elLevelBtn2.addEventListener('click', () => selectLevel(2));
+    document.getElementById('btn-start-game').addEventListener('click', startNewGame);
+    document.getElementById('btn-start-listen').addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(getCurrentNarrationText(), setSpeakingUI);
+    });
+
+    elBtnHome.addEventListener('click', goHome);
+
+    elBtnTopSpeak.addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(getCurrentNarrationText(), setSpeakingUI);
+    });
+
+    elBtnDockSpeak.addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(getCurrentNarrationText(), setSpeakingUI);
+    });
+
+    elBtnToggleSfx.addEventListener('click', () => {
+      const enabled = AudioEngine.toggleSfx();
+      elBtnToggleSfx.classList.toggle('muted', !enabled);
+      elBtnToggleSfx.setAttribute('aria-pressed', String(!enabled));
+      elSfxIcon.textContent = enabled ? '🔔' : '🔕';
+      elSfxLabel.textContent = enabled ? 'Sons: Ligado' : 'Sons: Mudo';
+    });
+
+    elBtnHint.addEventListener('click', () => {
+      const opening = !elHintBox.classList.contains('visible');
+      elHintBox.classList.toggle('visible', opening);
+      elBtnHint.setAttribute('aria-expanded', String(opening));
+      if (opening) {
+        AudioEngine.playHint();
+        scene3D.triggerDeskButtonPress(2);
+      } else {
+        AudioEngine.playClick();
+      }
+    });
+
+    elBtnCollapse.addEventListener('click', () => {
+      AudioEngine.playClick();
+      state.dockCollapsed = !state.dockCollapsed;
+      elDockWrapper.classList.toggle('collapsed', state.dockCollapsed);
+      elBtnCollapse.setAttribute('aria-expanded', String(!state.dockCollapsed));
+      elCollapseLabel.textContent = state.dockCollapsed ? '▴ Mostrar Painel' : '▾ Esconder Painel';
+    });
+
+    elBtnConfirm.addEventListener('click', handleCalibrationConfirm);
+
+    elBtnNext.addEventListener('click', () => {
+      AudioEngine.playClick();
+      if (state.currentIndex < state.missions.length - 1) {
+        loadMission(state.currentIndex + 1);
+      } else {
+        showVictoryScreen();
+      }
+    });
+
+    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+    document.getElementById('btn-change-level').addEventListener('click', goHome);
+    document.getElementById('btn-victory-listen').addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(getCurrentNarrationText(), setSpeakingUI);
+    });
+
+    // Achievements panel controls
+    const elBtnResetBadges = document.getElementById('btn-reset-badges');
+    let resetConfirmTimer = null;
+
+    function openAchievementsModal() {
+      AudioEngine.playClick();
+      if (resetConfirmTimer) {
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = null;
+      }
+      elBtnResetBadges.classList.remove('confirming');
+      elBtnResetBadges.textContent = 'Zerar Conquistas';
+      AchievementManager.openPanel();
+    }
+
+    function closeAchievementsModal() {
+      AudioEngine.playClick();
+      AchievementManager.closePanel();
+    }
+
+    document.getElementById('btn-open-achievements').addEventListener('click', openAchievementsModal);
+    document.getElementById('btn-victory-badges').addEventListener('click', openAchievementsModal);
+    document.getElementById('achievement-toast').addEventListener('click', openAchievementsModal);
+    document.getElementById('btn-close-achievements').addEventListener('click', closeAchievementsModal);
+    document.getElementById('btn-close-achievements-bottom').addEventListener('click', closeAchievementsModal);
+
+    document.getElementById('btn-ach-listen').addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(AchievementManager.getNarrationSummary(), setSpeakingUI);
+    });
+
+    elBtnResetBadges.addEventListener('click', () => {
+      if (!elBtnResetBadges.classList.contains('confirming')) {
+        AudioEngine.playClick();
+        elBtnResetBadges.classList.add('confirming');
+        elBtnResetBadges.textContent = 'Clique novamente para confirmar';
+        resetConfirmTimer = window.setTimeout(() => {
+          elBtnResetBadges.classList.remove('confirming');
+          elBtnResetBadges.textContent = 'Zerar Conquistas';
+          resetConfirmTimer = null;
+        }, 4000);
+      } else {
+        AudioEngine.playClick();
+        if (resetConfirmTimer) clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = null;
+        elBtnResetBadges.classList.remove('confirming');
+        elBtnResetBadges.textContent = 'Zerar Conquistas';
+        AchievementManager.resetAll();
+      }
+    });
+
+    // Initialize achievements counter on startup
+    AchievementManager.initUI();
+
+    // Keyboard shortcuts: Escape closes Achievements modal, H toggles gameplay HUD
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !elAchievementsOverlay.classList.contains('hidden')) {
+        closeAchievementsModal();
+        return;
+      }
+      if (state.screen !== 'playing') return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key.toLowerCase() === 'h') {
+        elBtnCollapse.click();
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

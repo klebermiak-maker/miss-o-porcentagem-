@@ -1,0 +1,6 @@
+{
+  "name": "Sala Técnica: Missão Porcentagem",
+  "description": "Jogo educacional interativo em 3D para alunos do 4º e 5º anos do Ensino Fundamental aprenderem frações e porcentagens (BNCC EF05MA06) calibrando tanques de energia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
