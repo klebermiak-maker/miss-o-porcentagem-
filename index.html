@@ -9,6 +9,8 @@
   <meta property="og:description" content="Jogo educacional interativo em 3D para alunos do 4º e 5º anos do Ensino Fundamental aprenderem frações e porcentagens (BNCC EF05MA06) calibrando tanques de energia." />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#10203a" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310203a'/%3E%3Crect x='16' y='12' width='32' height='40' rx='6' fill='%23e2e8f0' stroke='%2338bdf8' stroke-width='3'/%3E%3Crect x='19' y='28' width='26' height='21' rx='3' fill='%2310b981'/%3E%3Ctext x='32' y='24' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='11' fill='%230f172a'%3E%25%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -1219,6 +1221,253 @@
         grid-template-columns: 1fr;
       }
     }
+
+    /* Interactive Illustrated Glossary Modal */
+    .glossary-modal-card {
+      width: min(860px, 95vw);
+      max-height: calc(100vh - 80px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .glossary-tabs {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      background: var(--surface-soft);
+      padding: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-card);
+    }
+
+    .glossary-tab {
+      min-height: 50px;
+      padding: 8px 6px;
+      border-radius: var(--radius-sm);
+      border: 2px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      transition: transform 0.14s var(--ease-out), background-color 0.14s var(--ease-out), border-color 0.14s var(--ease-out);
+    }
+
+    .glossary-tab .tab-frac {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .glossary-tab:hover {
+      background: #ffffff;
+      color: var(--text-primary);
+    }
+
+    .glossary-tab.active {
+      background: #ffffff;
+      color: var(--accent-blue);
+      border-color: var(--accent-blue);
+      box-shadow: 0 2px 8px rgba(29, 78, 216, 0.16);
+    }
+
+    .glossary-tab.active .tab-frac {
+      color: var(--accent-blue);
+    }
+
+    .glossary-body {
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .glossary-visual-stage {
+      background: var(--surface-soft);
+      border: 1px solid var(--border-card);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .glossary-diagrams-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      width: 100%;
+    }
+
+    .diagram-figure {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .diagram-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .glossary-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .glossary-concept-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+      font-weight: 800;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .glossary-concept-desc {
+      font-size: 0.98rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .glossary-trick-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-amber-bg);
+      border: 1px solid var(--accent-amber-border);
+      color: #78350f;
+      font-size: 0.92rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+
+    .glossary-sim-box {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      background: #f8fafc;
+      border: 1px solid var(--border-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sim-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sim-label {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--text-primary);
+    }
+
+    .sim-total-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sim-num-btn {
+      min-width: 48px;
+      min-height: 36px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 2px solid var(--border-card);
+      background: #ffffff;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .sim-num-btn:hover {
+      border-color: var(--accent-blue);
+    }
+
+    .sim-num-btn.active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .sim-result-line {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--accent-blue);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sim-step-line {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .sim-parts-bar {
+      display: flex;
+      width: 100%;
+      gap: 4px;
+    }
+
+    .sim-part-cell {
+      flex: 1;
+      min-height: 34px;
+      border-radius: 7px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sim-part-cell.filled {
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    @media (max-width: 780px) {
+      .glossary-body {
+        grid-template-columns: 1fr;
+      }
+      .glossary-tabs {
+        gap: 4px;
+      }
+      .glossary-tab {
+        font-size: 0.94rem;
+        min-height: 44px;
+      }
+      .sim-part-cell {
+        font-size: 0.72rem;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1250,6 +1499,10 @@
       </div>
 
       <div class="top-actions">
+        <button id="btn-open-glossary" class="top-btn" type="button" title="Abrir glossário ilustrado de frações e porcentagens">
+          <span aria-hidden="true">📘</span>
+          <span class="btn-text-hide-sm">Glossário</span>
+        </button>
         <button id="btn-open-achievements" class="top-btn" type="button" title="Abrir painel de conquistas e emblemas">
           <span aria-hidden="true">🏅</span>
           <span>Conquistas <span id="top-badges-count">(0/8)</span></span>
@@ -1381,10 +1634,16 @@
       </div>
 
       <div class="modal-footer">
-        <button id="btn-start-listen" class="btn-secondary" type="button">
-          <span aria-hidden="true">🔊</span>
-          <span>Ouvir Boas-Vindas</span>
-        </button>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button id="btn-start-listen" class="btn-secondary" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir Boas-Vindas</span>
+          </button>
+          <button id="btn-start-glossary" class="btn-secondary" type="button">
+            <span aria-hidden="true">📘</span>
+            <span>Glossário</span>
+          </button>
+        </div>
         <button id="btn-start-game" class="btn-primary" type="button">
           Começar Missão (8 Desafios) →
         </button>
@@ -1469,6 +1728,75 @@
         </button>
         <button id="btn-close-achievements-bottom" class="btn-primary" type="button" style="min-height: 44px; padding: 10px 22px; font-size: 0.98rem;">
           Continuar
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Interactive Illustrated Glossary Modal (10%, 25%, 50%, 75%, 100%) -->
+  <div id="glossary-overlay" class="center-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="glossary-title">
+    <section class="modal-card glossary-modal-card">
+      <div class="achievements-header">
+        <div>
+          <div class="modal-kicker">Guia Visual · BNCC EF05MA06</div>
+          <h2 id="glossary-title" class="modal-title" style="margin-bottom: 2px;">Glossário Ilustrado de Porcentagens</h2>
+        </div>
+        <div class="achievements-header-actions">
+          <button id="btn-glossary-listen" class="btn-listen-inline" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir Explicação</span>
+          </button>
+          <button id="btn-close-glossary" class="btn-secondary" type="button" style="min-height: 42px; padding: 8px 16px;">
+            Fechar
+          </button>
+        </div>
+      </div>
+
+      <!-- 5 Interactive Percentage Tabs -->
+      <div id="glossary-tabs" class="glossary-tabs" role="tablist" aria-label="Escolha uma porcentagem"></div>
+
+      <!-- Illustrated Visual Stage + Explanation + Interactive Simulator -->
+      <div class="glossary-body">
+        <div class="glossary-visual-stage">
+          <div class="glossary-diagrams-row">
+            <div class="diagram-figure">
+              <div id="glossary-pie-svg" aria-hidden="true"></div>
+              <span class="diagram-label">Círculo de Fração</span>
+            </div>
+            <div class="diagram-figure">
+              <div id="glossary-tank-svg" aria-hidden="true"></div>
+              <span class="diagram-label">Tanque de Energia</span>
+            </div>
+          </div>
+          <div id="glossary-visual-caption" style="font-family: var(--font-mono); font-size: 0.84rem; font-weight: 700; color: var(--text-secondary); text-align: center;"></div>
+        </div>
+
+        <div class="glossary-content">
+          <div>
+            <h3 id="glossary-concept-title" class="glossary-concept-title"></h3>
+            <p id="glossary-concept-desc" class="glossary-concept-desc" style="margin-top: 6px;"></p>
+          </div>
+
+          <div id="glossary-trick-box" class="glossary-trick-box"></div>
+
+          <div class="glossary-sim-box">
+            <div class="sim-header-row">
+              <span class="sim-label">Teste na prática com um total:</span>
+              <div id="sim-total-buttons" class="sim-total-buttons"></div>
+            </div>
+            <div id="sim-result-line" class="sim-result-line"></div>
+            <div id="sim-step-line" class="sim-step-line"></div>
+            <div id="sim-parts-bar" class="sim-parts-bar" aria-label="Divisão visual em partes iguais"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="achievements-footer">
+        <span style="font-size: 0.86rem; font-weight: 700; color: var(--text-muted);">
+          Clique nas porcentagens acima e nos números para explorar como cada fração funciona!
+        </span>
+        <button id="btn-close-glossary-bottom" class="btn-primary" type="button" style="min-height: 44px; padding: 10px 22px; font-size: 0.98rem;">
+          Entendi!
         </button>
       </div>
     </section>
@@ -1782,6 +2110,109 @@
             playTone(f, 0.24, 'sine', 0.11, idx * 0.065);
           });
           playTone(2217.46, 0.32, 'triangle', 0.06, 0.24);
+        },
+        playLaserZap(pitchScale = 1.0) {
+          const audio = ensureContext();
+          if (!audio) return;
+          const now = audio.currentTime;
+          const dur = 0.16;
+
+          const filter = audio.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.Q.setValueAtTime(3.2, now);
+          filter.frequency.setValueAtTime(2200 * pitchScale, now);
+          filter.frequency.exponentialRampToValueAtTime(420 * pitchScale, now + dur);
+
+          const gain = audio.createGain();
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(0.16, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          const oscSaw = audio.createOscillator();
+          oscSaw.type = 'sawtooth';
+          oscSaw.frequency.setValueAtTime(1480 * pitchScale, now);
+          oscSaw.frequency.exponentialRampToValueAtTime(210 * pitchScale, now + dur);
+
+          const oscSine = audio.createOscillator();
+          oscSine.type = 'sine';
+          oscSine.frequency.setValueAtTime(1920 * pitchScale, now);
+          oscSine.frequency.exponentialRampToValueAtTime(320 * pitchScale, now + dur);
+
+          oscSaw.connect(filter);
+          oscSine.connect(filter);
+          filter.connect(gain);
+          gain.connect(audio.destination);
+
+          oscSaw.start(now);
+          oscSine.start(now);
+          oscSaw.stop(now + dur + 0.02);
+          oscSine.stop(now + dur + 0.02);
+        },
+        playEnergyShot(tankRatio = 0.5) {
+          const audio = ensureContext();
+          if (!audio) return;
+          const now = audio.currentTime;
+          const clamped = Math.max(0, Math.min(1, tankRatio));
+          const dur = 0.24;
+
+          // Punchy plasma shot body (rapid downward pitch drop)
+          const bodyOsc = audio.createOscillator();
+          const bodyGain = audio.createGain();
+          bodyOsc.type = 'triangle';
+          bodyOsc.frequency.setValueAtTime(580 + clamped * 340, now);
+          bodyOsc.frequency.exponentialRampToValueAtTime(92, now + dur);
+          bodyGain.gain.setValueAtTime(0.0001, now);
+          bodyGain.gain.linearRampToValueAtTime(0.22, now + 0.008);
+          bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          bodyOsc.connect(bodyGain);
+          bodyGain.connect(audio.destination);
+          bodyOsc.start(now);
+          bodyOsc.stop(now + dur + 0.02);
+
+          // High laser plasma tail
+          const laserOsc = audio.createOscillator();
+          const laserFilter = audio.createBiquadFilter();
+          const laserGain = audio.createGain();
+          laserOsc.type = 'sawtooth';
+          laserOsc.frequency.setValueAtTime(1320 + clamped * 560, now);
+          laserOsc.frequency.exponentialRampToValueAtTime(260, now + 0.19);
+          laserFilter.type = 'lowpass';
+          laserFilter.Q.setValueAtTime(4.0, now);
+          laserFilter.frequency.setValueAtTime(3400, now);
+          laserFilter.frequency.exponentialRampToValueAtTime(480, now + 0.19);
+          laserGain.gain.setValueAtTime(0.0001, now);
+          laserGain.gain.linearRampToValueAtTime(0.13, now + 0.006);
+          laserGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+          laserOsc.connect(laserFilter);
+          laserFilter.connect(laserGain);
+          laserGain.connect(audio.destination);
+          laserOsc.start(now);
+          laserOsc.stop(now + 0.21);
+
+          // Short crisp electric transient burst
+          const sampleCount = Math.max(1, Math.floor(audio.sampleRate * 0.045));
+          const buf = audio.createBuffer(1, sampleCount, audio.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < sampleCount; i++) {
+            ch[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+          }
+          const noise = audio.createBufferSource();
+          noise.buffer = buf;
+          const bp = audio.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(2600, now);
+          const nGain = audio.createGain();
+          nGain.gain.setValueAtTime(0.11, now);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+          noise.connect(bp);
+          bp.connect(nGain);
+          nGain.connect(audio.destination);
+          noise.start(now);
+          noise.stop(now + 0.05);
+        },
+        playButtonLaserClick(btnIndex = 0) {
+          const scale = 0.85 + (btnIndex % 6) * 0.095;
+          this.playLaserZap(scale);
         },
         speak(text, onStateChange) {
           if (!('speechSynthesis' in window)) return;
@@ -2274,6 +2705,18 @@
         this.confettiData = [];
         this.confettiActive = false;
 
+        // Direct 3D raycasting & pooled laser beam helpers (Zero GC)
+        this._raycaster = new THREE.Raycaster();
+        this._pointer = new THREE.Vector2();
+        this._beamStart = new THREE.Vector3();
+        this._beamEnd = new THREE.Vector3();
+        this._beamDir = new THREE.Vector3();
+        this._beamMid = new THREE.Vector3();
+        this._beamUp = new THREE.Vector3(0, 1, 0);
+        this.interactiveTargets = [];
+        this.lastHoverCheck = 0;
+        this.laserState = { life: 0, maxLife: 0.28 };
+
         this.init();
       }
 
@@ -2351,6 +2794,8 @@
         this.buildEnergyTanks();
         this.buildPipeNetwork();
         this.buildConfettiSystem();
+        this.buildLaserSystem();
+        this.setupPointerInteraction();
 
         if (!this.isSoftwareGl) {
           this.renderer.compile(this.scene, this.camera);
@@ -2832,10 +3277,12 @@
           });
           const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.105, 0.09, 16), capMat);
           cap.position.y = 0.05;
+          cap.userData = { kind: 'deskButton', buttonIndex: i, color: col };
           btnGroup.add(cap);
+          this.interactiveTargets.push(cap);
 
           desk.add(btnGroup);
-          this.deskButtons.push({ cap, baseY: 0.05, press: 0, mat: capMat });
+          this.deskButtons.push({ cap, baseY: 0.05, press: 0, mat: capMat, color: col });
         });
 
         // 7. Chunky Calibration Rotary Dials on Left & Right of Deck
@@ -3011,7 +3458,9 @@
           const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 2.74, 24, 1, true), glassMat);
           glass.position.y = 1.95;
           glass.renderOrder = 5;
+          glass.userData = { kind: 'energyTank', tankIndex: idx };
           group.add(glass);
+          this.interactiveTargets.push(glass);
 
           // 6. Measurement Tick Rings etched at 25%, 50%, 75%, 100%
           [0.25, 0.5, 0.75, 1.0].forEach(frac => {
@@ -3103,7 +3552,9 @@
             currentRatio: 0.15 + idx * 0.15,
             targetRatio: 0.15 + idx * 0.15,
             stabilized: false,
-            lastDrawnPercent: -1
+            lastDrawnPercent: -1,
+            hitFlash: 0,
+            valveSpinBoost: 0
           });
         });
       }
@@ -3207,6 +3658,127 @@
         this.confettiMesh.instanceColor.needsUpdate = true;
         this.confettiMesh.instanceMatrix.needsUpdate = true;
         this.scene.add(this.confettiMesh);
+      }
+
+      buildLaserSystem() {
+        // Pooled 3D Laser Beam (bright core + soft outer energy glow + impact ring)
+        this.laserGroup = new THREE.Group();
+        this.laserGroup.visible = false;
+
+        this.laserCoreMat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.95
+        });
+        const coreMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.0, 8), this.laserCoreMat);
+
+        this.laserGlowMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const glowMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 1.0, 10), this.laserGlowMat);
+
+        this.laserGroup.add(glowMesh, coreMesh);
+        this.scene.add(this.laserGroup);
+
+        this.laserImpactMat = new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        this.laserImpactRing = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.44, 24), this.laserImpactMat);
+        this.laserImpactRing.visible = false;
+        this.scene.add(this.laserImpactRing);
+      }
+
+      setupPointerInteraction() {
+        const canvas = this.renderer.domElement;
+
+        const updatePointerCoords = (event) => {
+          const rect = canvas.getBoundingClientRect();
+          this._pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+          this._pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        };
+
+        canvas.addEventListener('pointermove', (event) => {
+          const now = performance.now();
+          if (now - this.lastHoverCheck < 55) return;
+          this.lastHoverCheck = now;
+          updatePointerCoords(event);
+          this._raycaster.setFromCamera(this._pointer, this.camera);
+          const hits = this._raycaster.intersectObjects(this.interactiveTargets, false);
+          canvas.style.cursor = hits.length > 0 ? 'pointer' : 'default';
+        });
+
+        canvas.addEventListener('pointerdown', (event) => {
+          updatePointerCoords(event);
+          this._raycaster.setFromCamera(this._pointer, this.camera);
+          const hits = this._raycaster.intersectObjects(this.interactiveTargets, false);
+          if (hits.length === 0) return;
+
+          const hit = hits[0].object;
+          const info = hit.userData;
+          if (!info) return;
+
+          if (info.kind === 'deskButton') {
+            this.triggerDeskButtonPress(info.buttonIndex);
+            AudioEngine.playButtonLaserClick(info.buttonIndex);
+            this.fireLaserBeam(this.activeTankIndex, info.color || 0x38bdf8, info.buttonIndex);
+          } else if (info.kind === 'energyTank') {
+            const tank = this.tanks[info.tankIndex];
+            if (tank) {
+              AudioEngine.playEnergyShot(tank.currentRatio);
+              this.triggerDeskButtonPress(info.tankIndex + 1);
+              this.fireLaserBeam(info.tankIndex, tank.liquidMat.color.getHex(), info.tankIndex + 1);
+            }
+          }
+        });
+      }
+
+      fireLaserBeam(tankIndex, colorHex = 0x38bdf8, fromBtnIndex = -1) {
+        const tank = this.tanks[tankIndex];
+        if (!tank || !this.laserGroup) return;
+
+        // Beam origin: pressed 3D console button or central console emitter
+        if (fromBtnIndex >= 0 && this.deskButtons[fromBtnIndex % this.deskButtons.length]) {
+          const btn = this.deskButtons[fromBtnIndex % this.deskButtons.length];
+          btn.cap.getWorldPosition(this._beamStart);
+          this._beamStart.y += 0.08;
+        } else {
+          this._beamStart.set(0, 1.62, 0.05);
+        }
+
+        // Beam target: current liquid height center of the target tank
+        const hitY = 0.72 + Math.max(0.25, tank.currentRatio) * tank.maxLiquidHeight * 0.75;
+        this._beamEnd.set(tank.position.x, hitY, tank.position.z);
+
+        this._beamDir.subVectors(this._beamEnd, this._beamStart);
+        const dist = this._beamDir.length();
+        if (dist < 0.05) return;
+
+        this._beamMid.addVectors(this._beamStart, this._beamEnd).multiplyScalar(0.5);
+        this.laserGroup.position.copy(this._beamMid);
+        this.laserGroup.quaternion.setFromUnitVectors(this._beamUp, this._beamDir.normalize());
+        this.laserGroup.scale.set(1, dist, 1);
+
+        this.laserGlowMat.color.setHex(colorHex);
+        this.laserImpactMat.color.setHex(colorHex);
+        this.laserImpactRing.position.copy(this._beamEnd);
+        this.laserImpactRing.lookAt(this.camera.position);
+
+        this.laserState.life = this.laserState.maxLife;
+        this.laserGroup.visible = true;
+        this.laserImpactRing.visible = true;
+
+        // Tank visual recoil / energy surge
+        tank.hitFlash = 1.0;
+        tank.valveSpinBoost = 11.0;
       }
 
       /* --- Public Scene Controls called by Game Logic --- */
@@ -3333,10 +3905,17 @@
           tank.meniscus.position.y = 0.58 + displayHeight;
           tank.meniscus.visible = tank.currentRatio > 0.015;
 
-          // Spin valve wheel while filling/draining
+          // Spin valve wheel while filling/draining or hit by energy shot
           const vel = tank.currentRatio - prevRatio;
           if (Math.abs(vel) > 0.0004) {
             tank.valveWheel.rotation.z -= vel * 18;
+          }
+          if (tank.valveSpinBoost > 0.05) {
+            tank.valveWheel.rotation.z -= tank.valveSpinBoost * dt;
+            tank.valveSpinBoost = THREE.MathUtils.damp(tank.valveSpinBoost, 0, 5.5, dt);
+          }
+          if (tank.hitFlash > 0.005) {
+            tank.hitFlash = THREE.MathUtils.damp(tank.hitFlash, 0, 7.5, dt);
           }
 
           // Dynamic liquid color: Red (low) -> Yellow/Amber (charging) -> Green/Cyan (stabilized)
@@ -3346,8 +3925,10 @@
           }
           tank.liquidMat.color.lerp(this._colorA, Math.min(1, dt * 8));
           tank.liquidMat.emissive.copy(tank.liquidMat.color);
+          tank.liquidMat.emissiveIntensity = 0.55 + tank.hitFlash * 1.15;
           tank.beaconMat.color.copy(tank.liquidMat.color);
           tank.beaconMat.emissive.copy(tank.liquidMat.color);
+          tank.beaconMat.emissiveIntensity = 0.8 + tank.hitFlash * 1.4;
 
           // Highlight active tank floor ring
           const targetRingOp = idx === this.activeTankIndex && !this.victoryMode ? 0.78 + Math.sin(elapsed * 4) * 0.16 : (this.victoryMode ? 0.65 : 0.0);
@@ -3450,6 +4031,27 @@
           this.confettiMesh.instanceMatrix.needsUpdate = true;
           if (!anyAlive && !this.victoryMode) {
             this.confettiActive = false;
+          }
+        }
+
+        // 6. Active 3D Laser Pulse Beam Decay
+        if (this.laserState.life > 0) {
+          this.laserState.life = Math.max(0, this.laserState.life - dt);
+          const norm = this.laserState.life / this.laserState.maxLife;
+          this.laserCoreMat.opacity = norm;
+          this.laserGlowMat.opacity = norm * 0.65;
+          const thickness = 0.5 + norm * 0.8;
+          this.laserGroup.scale.x = thickness;
+          this.laserGroup.scale.z = thickness;
+
+          const impactScale = 0.6 + (1 - norm) * 2.1;
+          this.laserImpactRing.scale.setScalar(impactScale);
+          this.laserImpactMat.opacity = norm * 0.85;
+          this.laserImpactRing.lookAt(this.camera.position);
+
+          if (this.laserState.life <= 0) {
+            this.laserGroup.visible = false;
+            this.laserImpactRing.visible = false;
           }
         }
       }
@@ -4015,16 +4617,22 @@
             if (nextVal !== state.currentCalValue) {
               state.currentCalValue = nextVal;
               const ratio = state.currentCalValue / mission.total;
-              if (step > 0) AudioEngine.playFill(ratio);
-              else AudioEngine.playDrain(ratio);
+              if (step > 0) {
+                AudioEngine.playFill(ratio);
+                AudioEngine.playLaserZap(0.95 + ratio * 0.45);
+              } else {
+                AudioEngine.playDrain(ratio);
+                AudioEngine.playLaserZap(0.72 + ratio * 0.25);
+              }
               scene3D.triggerDeskButtonPress(idx);
+              scene3D.fireLaserBeam(mission.tankIndex, step > 0 ? 0x38bdf8 : 0xf97316, idx);
               updateCalibrationUI(mission);
               // Clear previous retry message once student adjusts
               if (elFeedbackRow.classList.contains('retry')) {
                 elFeedbackRow.className = 'feedback-row';
               }
             } else {
-              AudioEngine.playClick();
+              AudioEngine.playLaserZap(0.65);
             }
           });
           elStepGroup.appendChild(btn);
@@ -4060,6 +4668,9 @@
       const mission = state.missions[state.currentIndex];
       if (!mission || state.missionSolved) return;
       scene3D.triggerDeskButtonPress(4);
+      const ratio = mission.total > 0 ? state.currentCalValue / mission.total : 0.5;
+      AudioEngine.playEnergyShot(ratio);
+      scene3D.fireLaserBeam(mission.tankIndex, 0x10b981, 4);
 
       if (state.currentCalValue === mission.targetValue) {
         onMissionSuccess(mission);
@@ -4078,6 +4689,8 @@
     function handleOptionAnswer(mission, selectedLabel, btnEl, btnIdx) {
       if (state.missionSolved) return;
       scene3D.triggerDeskButtonPress(btnIdx + 1);
+      AudioEngine.playEnergyShot(mission.percent / 100);
+      scene3D.fireLaserBeam(mission.tankIndex, 0x38bdf8, btnIdx + 1);
 
       if (selectedLabel === mission.correctLabel) {
         btnEl.classList.add('correct');
@@ -4258,6 +4871,8 @@
 
     function openAchievementsModal() {
       AudioEngine.playClick();
+      const gloss = document.getElementById('glossary-overlay');
+      if (gloss) gloss.classList.add('hidden');
       if (resetConfirmTimer) {
         clearTimeout(resetConfirmTimer);
         resetConfirmTimer = null;
@@ -4306,11 +4921,237 @@
     // Initialize achievements counter on startup
     AchievementManager.initUI();
 
-    // Keyboard shortcuts: Escape closes Achievements modal, H toggles gameplay HUD
+    /* =========================================================================
+       4C. INTERACTIVE ILLUSTRATED GLOSSARY CONTROLLER (10%, 25%, 50%, 75%, 100%)
+       ========================================================================= */
+    const GLOSSARY_ENTRIES = [
+      {
+        percent: 10,
+        fraction: '1/10',
+        name: 'A Décima Parte',
+        parts: 10,
+        filled: 1,
+        color: '#ef4444',
+        desc: 'Dividimos o todo em 10 partes iguais e usamos apenas 1 parte. É uma fatia pequena, igual a dividir o tanque em 10 andares e encher só o primeiro!',
+        trick: 'Truque do Engenheiro: Para achar 10% de um número terminado em zero, basta dividir por 10 (cortar o último zero)!',
+        sampleTotals: [20, 40, 80, 100, 200, 400]
+      },
+      {
+        percent: 25,
+        fraction: '1/4',
+        name: 'Um Quarto',
+        parts: 4,
+        filled: 1,
+        color: '#f97316',
+        desc: 'Dividimos o inteiro em 4 partes exatamente iguais e pegamos 1 dessas partes. Também é a metade da metade!',
+        trick: 'Truque do Engenheiro: Para achar 25%, divida o total por 4 (ou divida por 2 duas vezes seguidas)!',
+        sampleTotals: [20, 40, 80, 100, 200, 400]
+      },
+      {
+        percent: 50,
+        fraction: '1/2',
+        name: 'A Metade',
+        parts: 2,
+        filled: 1,
+        color: '#eab308',
+        desc: 'Dividimos o inteiro em 2 partes iguais e usamos 1 parte. O tanque fica exatamente no meio!',
+        trick: 'Truque do Engenheiro: 50% é sempre a metade — basta dividir o número total por 2!',
+        sampleTotals: [20, 40, 80, 100, 200, 400]
+      },
+      {
+        percent: 75,
+        fraction: '3/4',
+        name: 'Três Quartos',
+        parts: 4,
+        filled: 3,
+        color: '#10b981',
+        desc: 'Dividimos o inteiro em 4 partes iguais e enchemos 3 dessas partes! Faltam apenas 25% (1 quarto) para encher tudo.',
+        trick: 'Truque do Engenheiro: Divida o total por 4 para descobrir 1 parte (25%) e depois some 3 dessas partes!',
+        sampleTotals: [20, 40, 80, 100, 200, 400]
+      },
+      {
+        percent: 100,
+        fraction: '1/1',
+        name: 'O Inteiro (Todo)',
+        parts: 1,
+        filled: 1,
+        color: '#06b6d4',
+        desc: '100% representa todas as partes juntas: o tanque completamente cheio, sem faltar nada!',
+        trick: 'Truque do Engenheiro: 100% é sempre o próprio número total, inteiro, sem tirar nem dividir nada!',
+        sampleTotals: [20, 40, 80, 100, 200, 400]
+      }
+    ];
+
+    const elGlossaryOverlay = document.getElementById('glossary-overlay');
+
+    const GlossaryController = (() => {
+      let activeIdx = 2; // Start on 50% (intuitive anchor)
+      let activeTotal = 100;
+
+      function buildPieSvg(parts, filled, color) {
+        const cx = 62, cy = 62, r = 52;
+        if (parts === 1) {
+          return `<svg width="124" height="124" viewBox="0 0 124 124">
+            <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}" stroke="#0f172a" stroke-width="2.5"/>
+            <text x="${cx}" y="${cy + 7}" text-anchor="middle" fill="#ffffff" font-family="Outfit, sans-serif" font-weight="800" font-size="22">100%</text>
+          </svg>`;
+        }
+        let paths = '';
+        for (let i = 0; i < parts; i++) {
+          const startAng = -Math.PI / 2 + (i * 2 * Math.PI) / parts;
+          const endAng = -Math.PI / 2 + ((i + 1) * 2 * Math.PI) / parts;
+          const x1 = cx + r * Math.cos(startAng);
+          const y1 = cy + r * Math.sin(startAng);
+          const x2 = cx + r * Math.cos(endAng);
+          const y2 = cy + r * Math.sin(endAng);
+          const largeArc = endAng - startAng > Math.PI ? 1 : 0;
+          const sliceFill = i < filled ? color : '#ffffff';
+          paths += `<path d="M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${sliceFill}" stroke="#334155" stroke-width="2"/>`;
+        }
+        return `<svg width="124" height="124" viewBox="0 0 124 124">
+          ${paths}
+          <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#0f172a" stroke-width="2.5"/>
+        </svg>`;
+      }
+
+      function buildTankSvg(percent, color) {
+        const maxH = 84;
+        const fillH = Math.max(4, Math.round((percent / 100) * maxH));
+        const fillY = 18 + (maxH - fillH);
+        return `<svg width="82" height="124" viewBox="0 0 82 124">
+          <rect x="18" y="6" width="46" height="10" rx="4" fill="#334155"/>
+          <rect x="14" y="16" width="54" height="88" rx="10" fill="#e2e8f0" stroke="#0f172a" stroke-width="2.5"/>
+          <rect x="17" y="${fillY}" width="48" height="${fillH}" rx="7" fill="${color}"/>
+          <line x1="14" y1="39" x2="26" y2="39" stroke="#334155" stroke-width="1.8"/>
+          <line x1="14" y1="60" x2="32" y2="60" stroke="#0f172a" stroke-width="2.2"/>
+          <line x1="14" y1="81" x2="26" y2="81" stroke="#334155" stroke-width="1.8"/>
+          <rect x="10" y="104" width="62" height="14" rx="5" fill="#1e293b"/>
+          <text x="41" y="114" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10">${percent}%</text>
+        </svg>`;
+      }
+
+      function render() {
+        const entry = GLOSSARY_ENTRIES[activeIdx];
+        const tabsEl = document.getElementById('glossary-tabs');
+        tabsEl.innerHTML = '';
+        GLOSSARY_ENTRIES.forEach((item, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.className = `glossary-tab ${idx === activeIdx ? 'active' : ''}`;
+          btn.setAttribute('aria-selected', String(idx === activeIdx));
+          btn.innerHTML = `<span>${item.percent}%</span><span class="tab-frac">${item.fraction}</span>`;
+          btn.addEventListener('click', () => {
+            activeIdx = idx;
+            AudioEngine.playFill(item.percent / 100);
+            render();
+          });
+          tabsEl.appendChild(btn);
+        });
+
+        document.getElementById('glossary-pie-svg').innerHTML = buildPieSvg(entry.parts, entry.filled, entry.color);
+        document.getElementById('glossary-tank-svg').innerHTML = buildTankSvg(entry.percent, entry.color);
+        document.getElementById('glossary-visual-caption').textContent =
+          `${entry.percent}% = ${entry.fraction} (${entry.filled} de ${entry.parts} ${entry.parts === 1 ? 'parte inteira' : 'partes iguais'})`;
+
+        document.getElementById('glossary-concept-title').textContent =
+          `${entry.percent}% — ${entry.name} (${entry.fraction})`;
+        document.getElementById('glossary-concept-desc').textContent = entry.desc;
+        document.getElementById('glossary-trick-box').textContent = entry.trick;
+
+        // Render interactive total buttons
+        const numBtnsEl = document.getElementById('sim-total-buttons');
+        numBtnsEl.innerHTML = '';
+        entry.sampleTotals.forEach(num => {
+          const nb = document.createElement('button');
+          nb.type = 'button';
+          nb.className = `sim-num-btn ${num === activeTotal ? 'active' : ''}`;
+          nb.textContent = String(num);
+          nb.addEventListener('click', () => {
+            activeTotal = num;
+            AudioEngine.playClick();
+            render();
+          });
+          numBtnsEl.appendChild(nb);
+        });
+
+        // Compute live interactive example
+        const partVal = activeTotal / entry.parts;
+        const resultVal = Math.round((activeTotal * entry.percent) / 100);
+        document.getElementById('sim-result-line').textContent =
+          `${entry.percent}% de ${activeTotal} = ${resultVal}`;
+
+        let stepText = '';
+        if (entry.percent === 100) {
+          stepText = `O inteiro completo continua sendo ${activeTotal}.`;
+        } else if (entry.filled === 1) {
+          stepText = `Conta: ${activeTotal} ÷ ${entry.parts} = ${partVal}`;
+        } else {
+          const sumStr = Array(entry.filled).fill(partVal).join(' + ');
+          stepText = `Conta: ${activeTotal} ÷ ${entry.parts} = ${partVal}  →  ${sumStr} = ${resultVal}`;
+        }
+        document.getElementById('sim-step-line').textContent = stepText;
+
+        // Visual equal-parts blocks
+        const barEl = document.getElementById('sim-parts-bar');
+        barEl.innerHTML = '';
+        for (let i = 0; i < entry.parts; i++) {
+          const cell = document.createElement('div');
+          const isFilled = i < entry.filled;
+          cell.className = `sim-part-cell ${isFilled ? 'filled' : ''}`;
+          if (isFilled) cell.style.backgroundColor = entry.color;
+          cell.textContent = String(partVal);
+          barEl.appendChild(cell);
+        }
+      }
+
+      return {
+        open() {
+          elAchievementsOverlay.classList.add('hidden');
+          render();
+          elGlossaryOverlay.classList.remove('hidden');
+        },
+        close() {
+          elGlossaryOverlay.classList.add('hidden');
+        },
+        getNarrationText() {
+          const entry = GLOSSARY_ENTRIES[activeIdx];
+          const resultVal = Math.round((activeTotal * entry.percent) / 100);
+          return `${entry.percent} por cento, que equivale à fração ${entry.name}. ${entry.desc} ${entry.trick} Por exemplo, ${entry.percent} por cento de ${activeTotal} é igual a ${resultVal}.`;
+        }
+      };
+    })();
+
+    function openGlossaryModal() {
+      AudioEngine.playClick();
+      GlossaryController.open();
+    }
+
+    function closeGlossaryModal() {
+      AudioEngine.playClick();
+      GlossaryController.close();
+    }
+
+    document.getElementById('btn-open-glossary').addEventListener('click', openGlossaryModal);
+    document.getElementById('btn-start-glossary').addEventListener('click', openGlossaryModal);
+    document.getElementById('btn-close-glossary').addEventListener('click', closeGlossaryModal);
+    document.getElementById('btn-close-glossary-bottom').addEventListener('click', closeGlossaryModal);
+    document.getElementById('btn-glossary-listen').addEventListener('click', () => {
+      AudioEngine.playClick();
+      AudioEngine.speak(GlossaryController.getNarrationText(), setSpeakingUI);
+    });
+
+    // Keyboard shortcuts: Escape closes Glossary or Achievements modal, H toggles gameplay HUD
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !elAchievementsOverlay.classList.contains('hidden')) {
-        closeAchievementsModal();
-        return;
+      if (e.key === 'Escape') {
+        if (!elGlossaryOverlay.classList.contains('hidden')) {
+          closeGlossaryModal();
+          return;
+        }
+        if (!elAchievementsOverlay.classList.contains('hidden')) {
+          closeAchievementsModal();
+          return;
+        }
       }
       if (state.screen !== 'playing') return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
