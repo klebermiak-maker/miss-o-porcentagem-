@@ -1,0 +1,125 @@
+{
+  "entities": {
+    "MissionResult": {
+      "title": "MissionResult",
+      "description": "Registro persistente de desempenho pedagógico de um aluno em uma fase ou partida do Missão Porcentagem.",
+      "type": "object",
+      "properties": {
+        "studentName": {
+          "type": "string",
+          "description": "Primeiro nome do aluno (sem dados sensíveis/PII completos).",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[A-Za-zÀ-ÖØ-öø-ÿ0-9 '\\-]+$"
+        },
+        "classRoom": {
+          "type": "string",
+          "description": "Identificação da turma escolar (ex.: 4A, 5º B).",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Za-zÀ-ÖØ-öø-ÿ0-9 º°ª\\-]+$"
+        },
+        "classRoomNormalized": {
+          "type": "string",
+          "description": "Chave normalizada da turma em maiúsculas para consultas de relatório por turma.",
+          "minLength": 1,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-_]+$"
+        },
+        "grade": {
+          "type": "integer",
+          "description": "Ano escolar selecionado (4 ou 5).",
+          "enum": [4, 5]
+        },
+        "phaseNumber": {
+          "type": "integer",
+          "description": "Número da fase concluída (1 a 10)."
+        },
+        "completedPhasesCount": {
+          "type": "integer",
+          "description": "Quantidade total de fases concluídas neste ano escolar (0 a 10)."
+        },
+        "completedPhases": {
+          "type": "array",
+          "description": "Lista limitada (máx. 10) de números das fases concluídas."
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Quantidade de questões respondidas na sessão (1 a 40)."
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Total de acertos (0 a 40)."
+        },
+        "wrongCount": {
+          "type": "integer",
+          "description": "Total de erros (0 a 40)."
+        },
+        "accuracyPercent": {
+          "type": "integer",
+          "description": "Percentual de aproveitamento (0 a 100)."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Pontuação acumulada na sessão (0 a 10000)."
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Estrelas conquistadas (1 a 3).",
+          "enum": [1, 2, 3]
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Tempo total utilizado em segundos (0 a 7200)."
+        },
+        "skillBreakdown": {
+          "type": "object",
+          "description": "Mapa de desempenho por habilidade pedagógica (chaves fixas de habilidades)."
+        },
+        "medalsEarned": {
+          "type": "array",
+          "description": "Lista limitada (máx. 12) de IDs das medalhas desbloqueadas."
+        },
+        "clientDateIso": {
+          "type": "string",
+          "description": "Data e horário da conclusão em formato ISO.",
+          "minLength": 10,
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp gerado pelo servidor Firestore."
+        }
+      },
+      "required": [
+        "studentName",
+        "classRoom",
+        "classRoomNormalized",
+        "grade",
+        "phaseNumber",
+        "completedPhasesCount",
+        "completedPhases",
+        "totalQuestions",
+        "correctCount",
+        "wrongCount",
+        "accuracyPercent",
+        "score",
+        "stars",
+        "durationSeconds",
+        "skillBreakdown",
+        "medalsEarned",
+        "clientDateIso",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/mission_results/{resultId}": {
+      "schema": {
+        "$ref": "#/entities/MissionResult"
+      },
+      "description": "Resultados persistentes das missões para relatórios individuais e por turma (somente criação imutável + leitura limitada, sem exigência de login para alunos do Ensino Fundamental)."
+    }
+  }
+}

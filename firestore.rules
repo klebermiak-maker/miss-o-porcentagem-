@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connectivity check document (read-only probe)
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isValidSkillBreakdown(skills) {
+      return skills is map
+        && skills.size() <= 12
+        && skills.keys().hasOnly([
+          'calculo',
+          'quantidades',
+          'descontos',
+          'acrescimos',
+          'dinheiro',
+          'graficos',
+          'fracoes',
+          'cotidiano',
+          'problemas',
+          'comparacao',
+          'visual'
+        ]);
+    }
+
+    function isValidCompletedPhases(listVal) {
+      return listVal is list
+        && listVal.size() <= 10
+        && (listVal.size() == 0 || (listVal[0] is int && listVal[0] >= 1 && listVal[0] <= 10));
+    }
+
+    function isValidMedalsEarned(listVal) {
+      return listVal is list
+        && listVal.size() <= 12
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 40));
+    }
+
+    function isValidMissionResult(data) {
+      return data.keys().hasAll([
+          'studentName',
+          'classRoom',
+          'classRoomNormalized',
+          'grade',
+          'phaseNumber',
+          'completedPhasesCount',
+          'completedPhases',
+          'totalQuestions',
+          'correctCount',
+          'wrongCount',
+          'accuracyPercent',
+          'score',
+          'stars',
+          'durationSeconds',
+          'skillBreakdown',
+          'medalsEarned',
+          'clientDateIso',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'studentName',
+          'classRoom',
+          'classRoomNormalized',
+          'grade',
+          'phaseNumber',
+          'completedPhasesCount',
+          'completedPhases',
+          'totalQuestions',
+          'correctCount',
+          'wrongCount',
+          'accuracyPercent',
+          'score',
+          'stars',
+          'durationSeconds',
+          'skillBreakdown',
+          'medalsEarned',
+          'clientDateIso',
+          'createdAt'
+        ])
+        && data.studentName is string
+        && data.studentName.size() >= 1
+        && data.studentName.size() <= 30
+        && data.studentName.matches('^[A-Za-zÀ-ÖØ-öø-ÿ0-9 \'\\-]+$')
+        && data.classRoom is string
+        && data.classRoom.size() >= 1
+        && data.classRoom.size() <= 20
+        && data.classRoom.matches('^[A-Za-zÀ-ÖØ-öø-ÿ0-9 º°ª\\-]+$')
+        && data.classRoomNormalized is string
+        && data.classRoomNormalized.size() >= 1
+        && data.classRoomNormalized.size() <= 20
+        && data.classRoomNormalized.matches('^[A-Z0-9\\-_]+$')
+        && data.grade is int
+        && data.grade in [4, 5]
+        && data.phaseNumber is int
+        && data.phaseNumber >= 1
+        && data.phaseNumber <= 10
+        && data.completedPhasesCount is int
+        && data.completedPhasesCount >= 0
+        && data.completedPhasesCount <= 10
+        && isValidCompletedPhases(data.completedPhases)
+        && data.totalQuestions is int
+        && data.totalQuestions >= 1
+        && data.totalQuestions <= 40
+        && data.correctCount is int
+        && data.correctCount >= 0
+        && data.correctCount <= 40
+        && data.wrongCount is int
+        && data.wrongCount >= 0
+        && data.wrongCount <= 40
+        && (data.correctCount + data.wrongCount) == data.totalQuestions
+        && data.accuracyPercent is int
+        && data.accuracyPercent >= 0
+        && data.accuracyPercent <= 100
+        && data.score is int
+        && data.score >= 0
+        && data.score <= 10000
+        && data.stars is int
+        && data.stars in [1, 2, 3]
+        && data.durationSeconds is int
+        && data.durationSeconds >= 0
+        && data.durationSeconds <= 7200
+        && isValidSkillBreakdown(data.skillBreakdown)
+        && isValidMedalsEarned(data.medalsEarned)
+        && data.clientDateIso is string
+        && data.clientDateIso.size() >= 10
+        && data.clientDateIso.size() <= 32
+        && data.createdAt == request.time;
+    }
+
+    // Elementary school classroom results (no Google login required per spec)
+    match /mission_results/{resultId} {
+      allow get: if isValidId(resultId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow create: if isValidId(resultId) && isValidMissionResult(incoming());
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
