@@ -176,10 +176,25 @@ function getHintData(hintCfg) {
     }
   })();
 
+  function handleScenePresetSelected(percent) {
+    try {
+      if (typeof state !== 'undefined' && state && state.missions && !state.missionAnswered) {
+        const mission = state.missions[state.missionIdx];
+        if (mission && mission.type === 'calibrate' && mission.total > 0) {
+          state.currentCalValue = Math.max(0, Math.min(mission.total, Math.round((mission.total * percent) / 100)));
+          if (typeof updateCalibrationUI === 'function') {
+            updateCalibrationUI(mission);
+          }
+        }
+      }
+    } catch {}
+  }
+
   function activate2DScene(reason = '') {
     if (activeScene && activeScene.mode === '2d') return;
     if (activeScene && activeScene.dispose) activeScene.dispose();
     activeScene = new ControlRoom2D(sceneContainer, AudioEngine);
+    activeScene.onPresetSelected = handleScenePresetSelected;
     if (activeScene.setLiquidTheme) activeScene.setLiquidTheme(currentLiquidTheme, false);
     currentVisualMode = '2d';
     updateSceneModeBadge();
@@ -206,6 +221,7 @@ function getHintData(hintCfg) {
     });
     if (!failed && room3d.ready) {
       activeScene = room3d;
+      activeScene.onPresetSelected = handleScenePresetSelected;
       if (activeScene.setLiquidTheme) activeScene.setLiquidTheme(currentLiquidTheme, false);
       webglAvailable = true;
       currentVisualMode = '3d';
@@ -646,7 +662,7 @@ function getHintData(hintCfg) {
   const elSfxLabel = document.getElementById('sfx-label');
 
   const elStudentInput = document.getElementById('student-name-input');
-  const elClassInput = document.getElementById('student-class-input');
+  const elSeriesSelect = document.getElementById('student-series-select');
   const elFormError = document.getElementById('start-form-error');
   const elGradeBtn4 = document.getElementById('level-btn-1');
   const elGradeBtn5 = document.getElementById('level-btn-2');
@@ -696,12 +712,32 @@ function getHintData(hintCfg) {
   const elFeedbackMsg = document.getElementById('feedback-message');
   const elBtnNext = document.getElementById('btn-next-mission');
 
-  // Restore saved student name & class locally
+  function parseSelectedSeries() {
+    const raw = elSeriesSelect ? String(elSeriesSelect.value || '') : '';
+    const parts = raw.split('|');
+    const grade = Number(parts[0]) === 5 ? 5 : (state.grade === 5 ? 5 : 4);
+    const label = sanitizeClassRoomDisplay(parts[1] || `${grade}º Ano`) || `${grade}º Ano`;
+    return { grade, label };
+  }
+
+  // Restore saved student name & série/ano locally
   try {
     const savedName = localStorage.getItem('sala_tecnica_student_name');
-    const savedClass = localStorage.getItem('sala_tecnica_student_class');
-    if (savedName) elStudentInput.value = savedName;
-    if (savedClass) elClassInput.value = savedClass;
+    const savedSeries = localStorage.getItem('sala_tecnica_student_series');
+    if (savedName && elStudentInput) elStudentInput.value = savedName;
+    if (savedSeries && elSeriesSelect) {
+      const hasOpt = Array.from(elSeriesSelect.options).some(o => o.value === savedSeries);
+      if (hasOpt) {
+        elSeriesSelect.value = savedSeries;
+        const parsed = parseSelectedSeries();
+        state.grade = parsed.grade;
+        state.classRoom = parsed.label;
+        elGradeBtn4.classList.toggle('selected', state.grade === 4);
+        elGradeBtn4.setAttribute('aria-checked', String(state.grade === 4));
+        elGradeBtn5.classList.toggle('selected', state.grade === 5);
+        elGradeBtn5.setAttribute('aria-checked', String(state.grade === 5));
+      }
+    }
   } catch {}
 
   function setSpeakingUI(isSpeaking) {
@@ -794,13 +830,19 @@ function getHintData(hintCfg) {
     renderStartModeUI();
   }
 
-  function selectGrade(grade) {
+  function selectGrade(grade, syncDropdown = true) {
     AudioEngine.playClick();
     state.grade = grade;
     elGradeBtn4.classList.toggle('selected', grade === 4);
     elGradeBtn4.setAttribute('aria-checked', String(grade === 4));
     elGradeBtn5.classList.toggle('selected', grade === 5);
     elGradeBtn5.setAttribute('aria-checked', String(grade === 5));
+    if (syncDropdown && elSeriesSelect) {
+      const cur = parseSelectedSeries();
+      if (cur.grade !== grade) {
+        elSeriesSelect.value = `${grade}|${grade}º Ano`;
+      }
+    }
     state.selectedPhase = getUnlockedMaxPhase(grade);
     renderPhaseSelector();
   }
@@ -899,7 +941,7 @@ function getHintData(hintCfg) {
 
   function getCurrentNarrationText() {
     if (state.screen === 'start') {
-      return 'Bem-vindo à Sala Técnica: Missão Porcentagem! Digite seu primeiro nome, sua turma, escolha o quarto ou quinto ano, selecione uma fase e clique em iniciar.';
+      return 'Bem-vindo à Sala Técnica: Missão Porcentagem! Digite seu nome, selecione sua série e ano, escolha uma fase e clique em iniciar.';
     }
     if (state.screen === 'victory') {
       const total = state.missions.length || 4;
@@ -921,16 +963,17 @@ function getHintData(hintCfg) {
 
   function startPhaseGame(phaseOverride = null) {
     const cleanName = sanitizeStudentName(elStudentInput.value);
-    const cleanClass = sanitizeClassRoomDisplay(elClassInput.value);
-    if (!cleanName || !cleanClass) {
+    const { grade: selectedGrade, label: cleanSeries } = parseSelectedSeries();
+    if (!cleanName) {
       AudioEngine.playError();
-      elFormError.textContent = 'Por favor, informe seu primeiro nome e sua turma (ex.: 4º A ou 5º B) antes de começar!';
+      elFormError.textContent = 'Por favor, informe seu nome antes de começar!';
       elFormError.classList.add('visible');
-      if (!cleanName) elStudentInput.focus(); else elClassInput.focus();
+      elStudentInput.focus();
       return;
     }
     elFormError.classList.remove('visible');
 
+    state.grade = selectedGrade;
     if (phaseOverride !== null) {
       state.selectedPhase = phaseOverride;
     }
@@ -939,10 +982,10 @@ function getHintData(hintCfg) {
     AudioEngine.stopSpeech();
 
     state.studentName = cleanName;
-    state.classRoom = cleanClass;
+    state.classRoom = cleanSeries;
     try {
       localStorage.setItem('sala_tecnica_student_name', cleanName);
-      localStorage.setItem('sala_tecnica_student_class', cleanClass);
+      localStorage.setItem('sala_tecnica_student_series', `${selectedGrade}|${cleanSeries}`);
     } catch {}
 
     state.screen = 'playing';
@@ -1684,12 +1727,12 @@ function getHintData(hintCfg) {
       elRepBody.innerHTML = '<div class="rep-loading">Carregando resultado individual...</div>';
       let record = state.lastSavedRecord;
 
-      // If no recent session in memory, try fetching the latest saved session for the typed student/class from Firestore
+      // If no recent session in memory, try fetching the latest saved session for the typed student/series from Firestore
       if (!record && dbStatus.connected) {
         const nameFilter = sanitizeStudentName(elStudentInput.value);
-        const classFilter = sanitizeClassRoomDisplay(elClassInput.value);
-        if (nameFilter || classFilter) {
-          const res = await FirebaseDB.fetchResults({ studentName: nameFilter, classRoom: classFilter });
+        const { label: seriesFilter } = parseSelectedSeries();
+        if (nameFilter) {
+          const res = await FirebaseDB.fetchResults({ studentName: nameFilter, classRoom: seriesFilter });
           if (res.ok && res.records.length > 0) record = res.records[0];
         }
       }
@@ -1969,8 +2012,15 @@ function getHintData(hintCfg) {
   /* =========================================================================
      EVENT LISTENERS
      ========================================================================= */
-  elGradeBtn4.addEventListener('click', () => selectGrade(4));
-  elGradeBtn5.addEventListener('click', () => selectGrade(5));
+  elGradeBtn4.addEventListener('click', () => selectGrade(4, true));
+  elGradeBtn5.addEventListener('click', () => selectGrade(5, true));
+  if (elSeriesSelect) {
+    elSeriesSelect.addEventListener('change', () => {
+      const parsed = parseSelectedSeries();
+      state.classRoom = parsed.label;
+      selectGrade(parsed.grade, false);
+    });
+  }
   if (elModeBtnCampaign) elModeBtnCampaign.addEventListener('click', () => selectGameMode('campaign'));
   if (elModeBtnTurbo) elModeBtnTurbo.addEventListener('click', () => selectGameMode('turbo'));
   elBtnStartGame.addEventListener('click', () => startPhaseGame());

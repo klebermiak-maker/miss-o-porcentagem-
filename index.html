@@ -1642,23 +1642,38 @@
       <div class="modal-kicker">Matemática · 4º e 5º Ano · 10 Fases e 40 Questões por Ano (BNCC EF05MA06)</div>
       <h1 id="start-title" class="modal-title">Sala Técnica: Missão Porcentagem</h1>
       <p class="modal-subtitle">
-        Identifique-se abaixo (sem necessidade de cadastro ou senha), escolha o seu ano escolar e avance pelas 10 fases calibrando tanques, interpretando gráficos e resolvendo desafios de compras e frações!
+        Digite seu nome, selecione sua série/ano e avance pelas 10 fases calibrando tanques, interpretando gráficos e resolvendo desafios de compras e frações!
       </p>
 
       <div class="id-fields-grid">
         <div>
-          <label for="student-name-input" class="field-label">Primeiro nome do aluno(a):</label>
-          <input id="student-name-input" class="text-input" type="text" maxlength="30" placeholder="Ex.: Sofia, Lucas, Ana..." autocomplete="off" required />
+          <label for="student-name-input" class="field-label">Nome do aluno(a):</label>
+          <input id="student-name-input" class="text-input" type="text" maxlength="30" placeholder="Digite seu nome..." autocomplete="off" required />
         </div>
         <div>
-          <label for="student-class-input" class="field-label">Turma:</label>
-          <input id="student-class-input" class="text-input" type="text" maxlength="20" placeholder="Ex.: 4º A, 5º B..." autocomplete="off" required />
+          <label for="student-series-select" class="field-label">Série / Ano:</label>
+          <select id="student-series-select" class="text-input" aria-label="Selecionar série e ano">
+            <optgroup label="4º Ano — Ensino Fundamental">
+              <option value="4|4º Ano" selected>4º Ano</option>
+              <option value="4|4º Ano A">4º Ano A</option>
+              <option value="4|4º Ano B">4º Ano B</option>
+              <option value="4|4º Ano C">4º Ano C</option>
+              <option value="4|4º Ano D">4º Ano D</option>
+            </optgroup>
+            <optgroup label="5º Ano — Ensino Fundamental">
+              <option value="5|5º Ano">5º Ano</option>
+              <option value="5|5º Ano A">5º Ano A</option>
+              <option value="5|5º Ano B">5º Ano B</option>
+              <option value="5|5º Ano C">5º Ano C</option>
+              <option value="5|5º Ano D">5º Ano D</option>
+            </optgroup>
+          </select>
         </div>
       </div>
 
       <div id="start-form-error" class="form-error-banner" role="alert"></div>
 
-      <div class="field-label" style="margin-bottom: 8px;">1. Selecione o Ano Escolar (define automaticamente o nível das 40 questões):</div>
+      <div class="field-label" style="margin-bottom: 8px;">1. Série / Ano selecionado (define automaticamente o nível das 40 questões):</div>
       <div class="level-grid" role="radiogroup" aria-label="Seleção do ano escolar">
         <button id="level-btn-1" class="level-card selected" type="button" role="radio" aria-checked="true">
           <div class="level-card-title">4º ANO — Ensino Fundamental</div>

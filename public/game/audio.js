@@ -9,6 +9,9 @@ export function createAudioEngine() {
   let masterGain = null;
   let sfxEnabled = true;
   let sfxVolume = 0.75; // 0.0 - 1.0
+  let fluidSloshEnabled = true;
+  let lastSloshTime = 0;
+  let lastRippleTime = 0;
   let voiceEnabled = true;
   let autoReadEnabled = true;
   let preferredVoice = null;
@@ -19,6 +22,7 @@ export function createAudioEngine() {
     const saved = JSON.parse(localStorage.getItem('sala_tecnica_audio_prefs_v2') || '{}');
     if (typeof saved.sfxEnabled === 'boolean') sfxEnabled = saved.sfxEnabled;
     if (typeof saved.sfxVolume === 'number') sfxVolume = Math.max(0, Math.min(1, saved.sfxVolume));
+    if (typeof saved.fluidSloshEnabled === 'boolean') fluidSloshEnabled = saved.fluidSloshEnabled;
     if (typeof saved.voiceEnabled === 'boolean') voiceEnabled = saved.voiceEnabled;
     if (typeof saved.autoReadEnabled === 'boolean') autoReadEnabled = saved.autoReadEnabled;
   } catch {}
@@ -26,7 +30,7 @@ export function createAudioEngine() {
   function savePrefs() {
     try {
       localStorage.setItem('sala_tecnica_audio_prefs_v2', JSON.stringify({
-        sfxEnabled, sfxVolume, voiceEnabled, autoReadEnabled
+        sfxEnabled, sfxVolume, fluidSloshEnabled, voiceEnabled, autoReadEnabled
       }));
     } catch {}
   }
@@ -184,8 +188,25 @@ export function createAudioEngine() {
   return {
     isEnabled: () => sfxEnabled,
     getVolume: () => sfxVolume,
+    isFluidSloshEnabled: () => fluidSloshEnabled,
     isVoiceEnabled: () => voiceEnabled,
     isAutoReadEnabled: () => autoReadEnabled,
+    setFluidSloshEnabled(enabled) {
+      fluidSloshEnabled = Boolean(enabled);
+      savePrefs();
+      return fluidSloshEnabled;
+    },
+    toggleFluidSlosh() {
+      fluidSloshEnabled = !fluidSloshEnabled;
+      savePrefs();
+      if (fluidSloshEnabled) {
+        playTone(520, 0.08, 'sine', 0.11, 0, 780);
+        playTone(780, 0.10, 'triangle', 0.08, 0.05, 980);
+      } else {
+        playTone(420, 0.09, 'triangle', 0.09, 0, 240);
+      }
+      return fluidSloshEnabled;
+    },
     setVolume(vol) {
       sfxVolume = Math.max(0, Math.min(1, Number(vol)));
       sfxEnabled = sfxVolume > 0.001;
@@ -554,6 +575,140 @@ export function createAudioEngine() {
     playButtonLaserClick(btnIndex = 0) {
       const scale = 0.85 + (btnIndex % 6) * 0.095;
       this.playLaserZap(scale);
+    },
+    playFluidSlosh(intensity = 0.65, tankRatio = 0.5, isFilling = true) {
+      if (!fluidSloshEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastSloshTime < 95) return;
+      lastSloshTime = nowMs;
+
+      const audio = ensureContext();
+      if (!audio) return;
+
+      const now = audio.currentTime;
+      const clampedInt = Math.max(0.18, Math.min(1.0, intensity));
+      const clampedRatio = Math.max(0, Math.min(1, tankRatio));
+      const dur = 0.34 + clampedInt * 0.24;
+      const out = getOut(audio, null);
+
+      // 1. Filtered noise fluid swash (dual resonant bandpass mimicking liquid rocking against glass)
+      const sampleCount = Math.max(1, Math.floor(audio.sampleRate * dur));
+      const buf = audio.createBuffer(1, sampleCount, audio.sampleRate);
+      const data = buf.getChannelData(0);
+      let prev = 0;
+      for (let i = 0; i < sampleCount; i++) {
+        // Softly smoothed pink-ish noise for lush water texture
+        const white = Math.random() * 2 - 1;
+        prev = prev * 0.62 + white * 0.38;
+        data[i] = prev;
+      }
+
+      const noise = audio.createBufferSource();
+      noise.buffer = buf;
+
+      // Primary liquid body resonance sweep
+      const bpBody = audio.createBiquadFilter();
+      bpBody.type = 'bandpass';
+      bpBody.Q.setValueAtTime(3.2, now);
+      const bodyStart = isFilling ? (240 + clampedRatio * 180) : (460 + clampedRatio * 220);
+      const bodyPeak = isFilling ? (560 + clampedRatio * 340) : (260 + clampedRatio * 140);
+      bpBody.frequency.setValueAtTime(bodyStart, now);
+      bpBody.frequency.exponentialRampToValueAtTime(Math.max(120, bodyPeak), now + dur * 0.42);
+      bpBody.frequency.exponentialRampToValueAtTime(Math.max(140, bodyStart * 0.88), now + dur);
+
+      const bodyGain = audio.createGain();
+      bodyGain.gain.setValueAtTime(0.0001, now);
+      bodyGain.gain.linearRampToValueAtTime(0.19 * clampedInt, now + 0.04);
+      bodyGain.gain.exponentialRampToValueAtTime(0.06 * clampedInt, now + dur * 0.55);
+      bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      // Upper surface splash / foam shimmer
+      const bpFoam = audio.createBiquadFilter();
+      bpFoam.type = 'bandpass';
+      bpFoam.Q.setValueAtTime(2.4, now);
+      bpFoam.frequency.setValueAtTime(980 + clampedRatio * 480, now);
+      bpFoam.frequency.exponentialRampToValueAtTime(1950 + clampedRatio * 550, now + dur * 0.35);
+      bpFoam.frequency.exponentialRampToValueAtTime(860, now + dur);
+
+      const foamGain = audio.createGain();
+      foamGain.gain.setValueAtTime(0.0001, now);
+      foamGain.gain.linearRampToValueAtTime(0.095 * clampedInt, now + 0.03);
+      foamGain.gain.exponentialRampToValueAtTime(0.0001, now + dur * 0.85);
+
+      noise.connect(bpBody);
+      bpBody.connect(bodyGain);
+      bodyGain.connect(out);
+
+      noise.connect(bpFoam);
+      bpFoam.connect(foamGain);
+      foamGain.connect(out);
+
+      noise.start(now);
+      noise.stop(now + dur + 0.02);
+
+      // 2. Staggered resonant liquid bubble "bloop" chirps
+      const bubbleCount = Math.max(2, Math.min(5, Math.round(2 + clampedInt * 3)));
+      for (let b = 0; b < bubbleCount; b++) {
+        const delay = 0.02 + b * (0.045 + Math.random() * 0.035);
+        const bDur = 0.045 + Math.random() * 0.035;
+        const t = now + delay;
+        const baseFreq = (320 + clampedRatio * 360) * (0.82 + Math.random() * 0.45);
+
+        const osc = audio.createOscillator();
+        const g = audio.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq, t);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * (1.75 + Math.random() * 0.45), t + bDur);
+
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime((0.055 + Math.random() * 0.03) * clampedInt, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + bDur);
+
+        osc.connect(g);
+        g.connect(out);
+        osc.start(t);
+        osc.stop(t + bDur + 0.015);
+      }
+
+      // 3. Soft hydrodynamic tank-wall low thump on energetic slosh
+      if (clampedInt > 0.35) {
+        const thumpOsc = audio.createOscillator();
+        const thumpGain = audio.createGain();
+        thumpOsc.type = 'sine';
+        thumpOsc.frequency.setValueAtTime(125 + clampedRatio * 35, now);
+        thumpOsc.frequency.exponentialRampToValueAtTime(64, now + 0.14);
+        thumpGain.gain.setValueAtTime(0.0001, now);
+        thumpGain.gain.linearRampToValueAtTime(0.11 * clampedInt, now + 0.018);
+        thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+        thumpOsc.connect(thumpGain);
+        thumpGain.connect(out);
+        thumpOsc.start(now);
+        thumpOsc.stop(now + 0.17);
+      }
+    },
+    playFluidDragRipple(tankRatio = 0.5) {
+      if (!fluidSloshEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastRippleTime < 125) return;
+      lastRippleTime = nowMs;
+
+      const audio = ensureContext();
+      if (!audio) return;
+      const now = audio.currentTime;
+      const clampedRatio = Math.max(0, Math.min(1, tankRatio));
+      const baseFreq = 350 + clampedRatio * 420 + (Math.random() - 0.5) * 60;
+      const osc = audio.createOscillator();
+      const g = audio.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.052);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.055, now + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.058);
+      osc.connect(g);
+      g.connect(getOut(audio, null));
+      osc.start(now);
+      osc.stop(now + 0.068);
     },
     speak(text, onStateChange, force = false) {
       if (!force && !voiceEnabled) return;
