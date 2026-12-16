@@ -304,12 +304,156 @@ export function createAudioEngine() {
 
       playCymbalShimmer(0.75, 0.048, 1.94, comp);
     },
+    playPerfectCelebration() {
+      const audio = ensureContext();
+      if (!audio) return;
+      const now = audio.currentTime;
+
+      const comp = audio.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-15, now);
+      comp.knee.setValueAtTime(18, now);
+      comp.ratio.setValueAtTime(6, now);
+      comp.connect(getOut(audio, null));
+
+      // 1. Confetti cannon popper bursts (synchronized with 1st and 2nd confetti waves)
+      const triggerConfettiPop = (delay) => {
+        const t = now + delay;
+        // Pneumatic pop thump
+        const popOsc = audio.createOscillator();
+        const popGain = audio.createGain();
+        popOsc.type = 'sine';
+        popOsc.frequency.setValueAtTime(340, t);
+        popOsc.frequency.exponentialRampToValueAtTime(68, t + 0.085);
+        popGain.gain.setValueAtTime(0.0001, t);
+        popGain.gain.linearRampToValueAtTime(0.28, t + 0.006);
+        popGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
+        popOsc.connect(popGain);
+        popGain.connect(comp);
+        popOsc.start(t);
+        popOsc.stop(t + 0.11);
+
+        // Paper-flutter crackle burst
+        const len = Math.max(1, Math.floor(audio.sampleRate * 0.18));
+        const buf = audio.createBuffer(1, len, audio.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          const env = Math.pow(1 - i / len, 1.8);
+          data[i] = (Math.random() * 2 - 1) * env;
+        }
+        const src = audio.createBufferSource();
+        src.buffer = buf;
+        const hp = audio.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.setValueAtTime(3200, t);
+        hp.Q.setValueAtTime(1.1, t);
+        const g = audio.createGain();
+        g.gain.setValueAtTime(0.18, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+        src.connect(hp);
+        hp.connect(g);
+        g.connect(comp);
+        src.start(t);
+        src.stop(t + 0.19);
+      };
+
+      triggerConfettiPop(0.0);
+      triggerConfettiPop(0.85);
+
+      // 2. Festive brass & glockenspiel fanfare
+      const lead = [
+        { f: 392.00, d: 0.10, t: 0.04 },
+        { f: 392.00, d: 0.10, t: 0.14 },
+        { f: 392.00, d: 0.10, t: 0.24 },
+        { f: 523.25, d: 0.32, t: 0.36 },
+        { f: 659.25, d: 0.17, t: 0.68 },
+        { f: 783.99, d: 0.34, t: 0.85 },
+        { f: 659.25, d: 0.15, t: 1.20 },
+        { f: 783.99, d: 0.15, t: 1.35 },
+        { f: 880.00, d: 0.18, t: 1.50 },
+        { f: 987.77, d: 0.18, t: 1.68 },
+        { f: 1046.50, d: 1.05, t: 1.86 }
+      ];
+      lead.forEach(n => playBrassNote(n.f, n.d, 0.125, n.t, comp));
+
+      const chords = [
+        { notes: [261.63, 329.63, 392.00], d: 0.45, t: 0.36 },
+        { notes: [293.66, 392.00, 493.88], d: 0.34, t: 0.85 },
+        { notes: [349.23, 440.00, 523.25], d: 0.34, t: 1.50 },
+        { notes: [261.63, 329.63, 392.00, 523.25, 659.25], d: 1.12, t: 1.86 }
+      ];
+      chords.forEach(ch => {
+        ch.notes.forEach(f => playBrassNote(f, ch.d, 0.055, ch.t, comp));
+      });
+
+      const drums = [
+        { f: 98.0,  d: 0.20, t: 0.04, v: 0.16 },
+        { f: 130.8, d: 0.34, t: 0.36, v: 0.22 },
+        { f: 98.0,  d: 0.28, t: 0.85, v: 0.19 },
+        { f: 130.8, d: 0.65, t: 1.86, v: 0.26 }
+      ];
+      drums.forEach(dr => playTimpani(dr.f, dr.d, dr.v, dr.t, comp));
+
+      const sparkles = [1046.5, 1318.5, 1568.0, 2093.0, 2637.0, 3136.0];
+      sparkles.forEach((freq, idx) => {
+        playTone(freq, 0.44, 'sine', 0.075, 1.88 + idx * 0.055, null, comp);
+      });
+      playCymbalShimmer(0.85, 0.05, 1.86, comp);
+
+      // 3. Multi-hand classroom applause swell (0.28s -> 3.45s)
+      const clapBufLen = Math.max(1, Math.floor(audio.sampleRate * 0.055));
+      const clapBuf = audio.createBuffer(1, clapBufLen, audio.sampleRate);
+      const clapData = clapBuf.getChannelData(0);
+      for (let i = 0; i < clapBufLen; i++) {
+        const env = Math.exp((-i / clapBufLen) * 5.2);
+        clapData[i] = (Math.random() * 2 - 1) * env;
+      }
+
+      const applauseMaster = audio.createGain();
+      applauseMaster.gain.setValueAtTime(0.0001, now + 0.22);
+      applauseMaster.gain.linearRampToValueAtTime(0.75, now + 0.75);
+      applauseMaster.gain.setValueAtTime(0.78, now + 2.25);
+      applauseMaster.gain.exponentialRampToValueAtTime(0.0001, now + 3.55);
+      applauseMaster.connect(comp);
+
+      // Schedule staggered individual claps for natural lively applause texture
+      const totalClaps = 68;
+      for (let c = 0; c < totalClaps; c++) {
+        const progress = c / totalClaps;
+        const offset = 0.25 + progress * 3.05 + (Math.random() - 0.5) * 0.07;
+        const t = now + Math.max(0.22, offset);
+
+        const src = audio.createBufferSource();
+        src.buffer = clapBuf;
+        const bp = audio.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1050 + Math.random() * 1450, t);
+        bp.Q.setValueAtTime(1.6 + Math.random() * 1.4, t);
+
+        const g = audio.createGain();
+        const peak = 0.055 + Math.random() * 0.065;
+        g.gain.setValueAtTime(peak, t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.052);
+
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(applauseMaster);
+        src.start(t);
+        src.stop(t + 0.06);
+      }
+    },
     playBadgeUnlock() {
       const notes = [880.0, 1108.73, 1318.51, 1760.0];
       notes.forEach((f, idx) => {
         playTone(f, 0.24, 'sine', 0.11, idx * 0.065);
       });
       playTone(2217.46, 0.32, 'triangle', 0.06, 0.24);
+    },
+    playTimerTick(urgent = false) {
+      playTone(urgent ? 1046.5 : 784.0, 0.055, 'triangle', urgent ? 0.10 : 0.065, 0);
+    },
+    playTimeUp() {
+      playTone(392.0, 0.14, 'sawtooth', 0.11, 0);
+      playTone(261.63, 0.26, 'sawtooth', 0.12, 0.15);
     },
     playLaserZap(pitchScale = 1.0) {
       const audio = ensureContext();

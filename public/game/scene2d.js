@@ -34,6 +34,7 @@ export class ControlRoom2D {
     this.pipePulseTimer = 0;
     this.errorFlashTimer = 0;
     this.victoryMode = false;
+    this.liquidTheme = 'classic';
 
     const btnColors = ['#ef4444', '#f97316', '#facc15', '#10b981', '#06b6d4', '#3b82f6'];
     this.deskButtons = btnColors.map((color, i) => ({
@@ -66,8 +67,8 @@ export class ControlRoom2D {
     this.canvas.style.display = 'block';
     this.ctx = this.canvas.getContext('2d');
 
-    this.container.innerHTML = '';
-    this.container.appendChild(this.canvas);
+    this.container.querySelectorAll('canvas').forEach((c) => c.remove());
+    this.container.prepend(this.canvas);
 
     this._onResize = () => this.onResize();
     this._onPointerDown = (e) => this.handlePointer(e, true);
@@ -128,7 +129,39 @@ export class ControlRoom2D {
     this.canvas.style.cursor = hit ? 'pointer' : 'default';
   }
 
+  setLiquidTheme(themeId = 'classic', animatePulse = true) {
+    const valid = ['classic', 'neon-blue', 'plasma-purple', 'radioactive-green', 'solar-magma'];
+    this.liquidTheme = valid.includes(themeId) ? themeId : 'classic';
+    if (animatePulse) {
+      this.tanks.forEach((t) => { t.hitFlash = 0.65; });
+    }
+  }
+
   getLiquidHex(ratio, stabilized) {
+    if (this.liquidTheme === 'neon-blue') {
+      if (stabilized) return '#67e8f9';
+      if (ratio < 0.35) return '#0284c7';
+      if (ratio < 0.75) return '#00d4ff';
+      return '#38f9ff';
+    }
+    if (this.liquidTheme === 'plasma-purple') {
+      if (stabilized) return '#f0abfc';
+      if (ratio < 0.35) return '#7e22ce';
+      if (ratio < 0.75) return '#a855f7';
+      return '#e879f9';
+    }
+    if (this.liquidTheme === 'radioactive-green') {
+      if (stabilized) return '#a3ff12';
+      if (ratio < 0.35) return '#16a34a';
+      if (ratio < 0.75) return '#4ade80';
+      return '#39ff14';
+    }
+    if (this.liquidTheme === 'solar-magma') {
+      if (stabilized) return '#fde047';
+      if (ratio < 0.35) return '#dc2626';
+      if (ratio < 0.75) return '#ff6b00';
+      return '#facc15';
+    }
     if (stabilized) return '#06b6d4';
     if (ratio < 0.35) return '#ef4444';
     if (ratio < 0.75) return '#f59e0b';

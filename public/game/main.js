@@ -27,6 +27,14 @@ import {
   downloadPdfBytes
 } from './pdf-export.js';
 import { createConfettiCelebration } from './confetti.js';
+import {
+  TURBO_CONFIG,
+  buildTurboMissions,
+  evaluateTurboPrecision,
+  loadTurboRecord,
+  saveTurboRecord
+} from './turbo-mode.js';
+import { createTutorialController } from './tutorial.js';
 
 const TANK_NAMES = [
   'Tanque Alfa T-01',
@@ -159,10 +167,20 @@ function getHintData(hintCfg) {
     }
   }
 
+  const LIQUID_THEME_STORAGE_KEY = 'sala_tecnica_liquid_theme_v1';
+  let currentLiquidTheme = (() => {
+    try {
+      return localStorage.getItem(LIQUID_THEME_STORAGE_KEY) || 'classic';
+    } catch {
+      return 'classic';
+    }
+  })();
+
   function activate2DScene(reason = '') {
     if (activeScene && activeScene.mode === '2d') return;
     if (activeScene && activeScene.dispose) activeScene.dispose();
     activeScene = new ControlRoom2D(sceneContainer, AudioEngine);
+    if (activeScene.setLiquidTheme) activeScene.setLiquidTheme(currentLiquidTheme, false);
     currentVisualMode = '2d';
     updateSceneModeBadge();
     if (reason) {
@@ -188,6 +206,7 @@ function getHintData(hintCfg) {
     });
     if (!failed && room3d.ready) {
       activeScene = room3d;
+      if (activeScene.setLiquidTheme) activeScene.setLiquidTheme(currentLiquidTheme, false);
       webglAvailable = true;
       currentVisualMode = '3d';
       updateSceneModeBadge();
@@ -212,8 +231,36 @@ function getHintData(hintCfg) {
     triggerSuccessEffect: (i) => activeScene && activeScene.triggerSuccessEffect(i),
     triggerErrorEffect: () => activeScene && activeScene.triggerErrorEffect(),
     setVictoryMode: (e) => activeScene && activeScene.setVictoryMode(e),
-    fireLaserBeam: (t, c, b) => activeScene && activeScene.fireLaserBeam(t, c, b)
+    fireLaserBeam: (t, c, b) => activeScene && activeScene.fireLaserBeam(t, c, b),
+    setLiquidTheme: (themeId, pulse = true) => activeScene && activeScene.setLiquidTheme && activeScene.setLiquidTheme(themeId, pulse)
   };
+
+  // Liquid Energy Color Theme Selector inside #scene-container
+  const elLiquidThemeSelector = document.getElementById('liquid-theme-selector');
+  if (elLiquidThemeSelector) {
+    const themeBtns = Array.from(elLiquidThemeSelector.querySelectorAll('[data-liquid-theme]'));
+    const syncThemeButtons = (themeId) => {
+      themeBtns.forEach((btn) => {
+        const isActive = btn.dataset.liquidTheme === themeId;
+        btn.classList.toggle('active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+    };
+    syncThemeButtons(currentLiquidTheme);
+
+    elLiquidThemeSelector.addEventListener('pointerdown', (e) => e.stopPropagation());
+    themeBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const themeId = btn.dataset.liquidTheme || 'classic';
+        currentLiquidTheme = themeId;
+        try { localStorage.setItem(LIQUID_THEME_STORAGE_KEY, themeId); } catch {}
+        syncThemeButtons(themeId);
+        AudioEngine.playClick();
+        sceneProxy.setLiquidTheme(themeId, true);
+      });
+    });
+  }
 
   if (elModeBtn) {
     elModeBtn.addEventListener('click', async () => {
@@ -560,7 +607,17 @@ function getHintData(hintCfg) {
     skillBreakdown: {},
     lastSavedRecord: null,
     lastSaveResult: null,
-    sessionMedals: []
+    sessionMedals: [],
+    // Extra Mode: Tempo & Precisão 3D
+    gameMode: 'campaign', // 'campaign' | 'turbo'
+    turboTimerId: null,
+    turboRemainingSec: 20,
+    turboMaxSec: 20,
+    turboLastWholeSec: 20,
+    turboPrecisionSum: 0,
+    turboAnsweredCount: 0,
+    turboMaxCombo: 0,
+    turboSpeedBonusTotal: 0
   };
 
   // DOM References
@@ -570,6 +627,7 @@ function getHintData(hintCfg) {
   const elGlossaryOverlay = document.getElementById('glossary-overlay');
   const elReportsOverlay = document.getElementById('reports-overlay');
   const elA11yOverlay = document.getElementById('a11y-overlay');
+  const elTutorialOverlay = document.getElementById('tutorial-overlay');
   const elDockWrapper = document.getElementById('gameplay-dock-wrapper');
   const elTopProgress = document.getElementById('top-progress');
 
@@ -592,8 +650,23 @@ function getHintData(hintCfg) {
   const elFormError = document.getElementById('start-form-error');
   const elGradeBtn4 = document.getElementById('level-btn-1');
   const elGradeBtn5 = document.getElementById('level-btn-2');
+  const elModeBtnCampaign = document.getElementById('mode-btn-campaign');
+  const elModeBtnTurbo = document.getElementById('mode-btn-turbo');
+  const elCampaignPhaseSection = document.getElementById('campaign-phase-section');
+  const elTurboBriefingCard = document.getElementById('turbo-briefing-card');
+  const elTurboTimeBadge = document.getElementById('turbo-time-badge');
+  const elTurboBestScore = document.getElementById('turbo-best-score');
+  const elTurboBestPrecision = document.getElementById('turbo-best-precision');
+  const elTurboBestCombo = document.getElementById('turbo-best-combo');
   const elPhaseGrid = document.getElementById('phase-selector-grid');
   const elBtnStartGame = document.getElementById('btn-start-game');
+
+  const elTurboLiveBar = document.getElementById('turbo-live-bar');
+  const elTurboTimerText = document.getElementById('turbo-timer-text');
+  const elTurboTimerFill = document.getElementById('turbo-timer-fill');
+  const elTurboPrecisionChip = document.getElementById('turbo-precision-chip');
+  const elTurboComboChip = document.getElementById('turbo-combo-chip');
+  const elCalKbdHint = document.getElementById('cal-kbd-hint');
 
   const elBtnCollapse = document.getElementById('btn-collapse-dock');
   const elCollapseLabel = document.getElementById('collapse-label');
@@ -640,6 +713,7 @@ function getHintData(hintCfg) {
     elGlossaryOverlay.classList.add('hidden');
     elReportsOverlay.classList.add('hidden');
     elA11yOverlay.classList.add('hidden');
+    if (elTutorialOverlay) elTutorialOverlay.classList.add('hidden');
   }
 
   /* --- Phase Selector Grid (10 Phases per Grade, Progressive Unlocking) --- */
@@ -676,7 +750,48 @@ function getHintData(hintCfg) {
     });
 
     const activePhaseObj = phases.find(p => p.phase === state.selectedPhase) || phases[0];
-    elBtnStartGame.textContent = `Iniciar ${activePhaseObj.title} (4 Questões) →`;
+    renderStartModeUI(activePhaseObj);
+  }
+
+  function renderStartModeUI(activePhaseObj = null) {
+    const isTurbo = state.gameMode === 'turbo';
+    if (elModeBtnCampaign) {
+      elModeBtnCampaign.classList.toggle('selected', !isTurbo);
+      elModeBtnCampaign.setAttribute('aria-checked', String(!isTurbo));
+    }
+    if (elModeBtnTurbo) {
+      elModeBtnTurbo.classList.toggle('selected', isTurbo);
+      elModeBtnTurbo.setAttribute('aria-checked', String(isTurbo));
+    }
+    if (elCampaignPhaseSection) {
+      elCampaignPhaseSection.style.display = isTurbo ? 'none' : 'block';
+    }
+    if (elTurboBriefingCard) {
+      elTurboBriefingCard.classList.toggle('visible', isTurbo);
+    }
+
+    const secPerTank = TURBO_CONFIG.timeLimitByGrade[state.grade === 5 ? 5 : 4];
+    if (elTurboTimeBadge) {
+      elTurboTimeBadge.textContent = `${secPerTank}s por tanque · ${TURBO_CONFIG.missionsPerRun} tanques (${state.grade}º Ano)`;
+    }
+    const rec = loadTurboRecord(state.grade);
+    if (elTurboBestScore) elTurboBestScore.textContent = rec ? `${rec.score} pts` : '—';
+    if (elTurboBestPrecision) elTurboBestPrecision.textContent = rec ? `${rec.avgPrecision}%` : '—';
+    if (elTurboBestCombo) elTurboBestCombo.textContent = rec ? `x${rec.maxCombo}` : '—';
+
+    if (isTurbo) {
+      elBtnStartGame.textContent = `⚡ Iniciar Modo Turbo 3D (${TURBO_CONFIG.missionsPerRun} Calibrações) →`;
+    } else {
+      const phases = state.grade === 4 ? PHASES_4ANO : PHASES_5ANO;
+      const ph = activePhaseObj || phases.find(p => p.phase === state.selectedPhase) || phases[0];
+      elBtnStartGame.textContent = `Iniciar ${ph.title} (4 Questões) →`;
+    }
+  }
+
+  function selectGameMode(mode) {
+    AudioEngine.playClick();
+    state.gameMode = mode === 'turbo' ? 'turbo' : 'campaign';
+    renderStartModeUI();
   }
 
   function selectGrade(grade) {
@@ -688,6 +803,74 @@ function getHintData(hintCfg) {
     elGradeBtn5.setAttribute('aria-checked', String(grade === 5));
     state.selectedPhase = getUnlockedMaxPhase(grade);
     renderPhaseSelector();
+  }
+
+  /* --- Turbo Mode Countdown Timer & Telemetry --- */
+  function stopTurboTimer() {
+    if (state.turboTimerId) {
+      clearInterval(state.turboTimerId);
+      state.turboTimerId = null;
+    }
+  }
+
+  function updateTurboTelemetryUI() {
+    if (!elTurboLiveBar) return;
+    if (state.gameMode !== 'turbo') {
+      elTurboLiveBar.classList.remove('visible', 'warning', 'danger');
+      if (elCalKbdHint) elCalKbdHint.classList.remove('visible');
+      return;
+    }
+    elTurboLiveBar.classList.add('visible');
+    if (elCalKbdHint) elCalKbdHint.classList.add('visible');
+
+    const rem = Math.max(0, state.turboRemainingSec);
+    const pct = state.turboMaxSec > 0 ? Math.max(0, Math.min(100, (rem / state.turboMaxSec) * 100)) : 0;
+    if (elTurboTimerText) elTurboTimerText.textContent = `⏱ ${rem.toFixed(1)}s`;
+    if (elTurboTimerFill) elTurboTimerFill.style.width = `${pct.toFixed(1)}%`;
+
+    elTurboLiveBar.classList.toggle('warning', rem <= 8 && rem > 4);
+    elTurboLiveBar.classList.toggle('danger', rem <= 4);
+
+    const avgPrec = state.turboAnsweredCount > 0
+      ? Math.round(state.turboPrecisionSum / state.turboAnsweredCount)
+      : 100;
+    if (elTurboPrecisionChip) elTurboPrecisionChip.textContent = `🎯 Precisão: ${avgPrec}%`;
+    if (elTurboComboChip) {
+      elTurboComboChip.textContent = `🔥 Combo x${state.currentStreak}`;
+      elTurboComboChip.classList.toggle('combo-hot', state.currentStreak >= 2);
+    }
+  }
+
+  function startTurboTimer(limitSec) {
+    stopTurboTimer();
+    state.turboMaxSec = limitSec;
+    state.turboRemainingSec = limitSec;
+    state.turboLastWholeSec = Math.ceil(limitSec);
+    updateTurboTelemetryUI();
+
+    const startedAt = performance.now();
+    state.turboTimerId = window.setInterval(() => {
+      if (state.screen !== 'playing' || state.missionAnswered || state.gameMode !== 'turbo') {
+        stopTurboTimer();
+        return;
+      }
+      const elapsedSec = (performance.now() - startedAt) / 1000;
+      const rem = Math.max(0, limitSec - elapsedSec);
+      state.turboRemainingSec = rem;
+
+      const whole = Math.ceil(rem);
+      if (whole < state.turboLastWholeSec && whole > 0 && whole <= 5) {
+        AudioEngine.playTimerTick(whole <= 3);
+      }
+      state.turboLastWholeSec = whole;
+      updateTurboTelemetryUI();
+
+      if (rem <= 0) {
+        stopTurboTimer();
+        AudioEngine.playTimeUp();
+        handleCalibrationConfirm(true);
+      }
+    }, 100);
   }
 
   function buildPhaseMissions(grade, phaseNumber) {
@@ -763,12 +946,21 @@ function getHintData(hintCfg) {
     } catch {}
 
     state.screen = 'playing';
-    state.missions = buildPhaseMissions(state.grade, state.selectedPhase);
+    stopTurboTimer();
+    if (state.gameMode === 'turbo') {
+      state.missions = buildTurboMissions(state.grade, shuffle, getHintData);
+    } else {
+      state.missions = buildPhaseMissions(state.grade, state.selectedPhase);
+    }
     state.currentIndex = 0;
     state.correctCount = 0;
     state.wrongCount = 0;
     state.score = 0;
     state.currentStreak = 0;
+    state.turboPrecisionSum = 0;
+    state.turboAnsweredCount = 0;
+    state.turboMaxCombo = 0;
+    state.turboSpeedBonusTotal = 0;
     state.skillBreakdown = {};
     state.sessionMedals = [];
     state.startTimeMs = Date.now();
@@ -785,7 +977,7 @@ function getHintData(hintCfg) {
     elBtnHome.style.display = 'inline-flex';
 
     elHudLevel.textContent = `${state.grade}º Ano`;
-    elHudPhase.textContent = `Fase ${state.selectedPhase}/10`;
+    elHudPhase.textContent = state.gameMode === 'turbo' ? '⚡ Modo Turbo 3D' : `Fase ${state.selectedPhase}/10`;
     elHudMissionTotal.textContent = String(state.missions.length);
     elMissionStudent.textContent = `${state.studentName} (${state.classRoom})`;
 
@@ -796,6 +988,7 @@ function getHintData(hintCfg) {
   function goHome() {
     AudioEngine.playClick();
     AudioEngine.stopSpeech();
+    stopTurboTimer();
     ConfettiCelebration.stop();
     state.screen = 'start';
     sceneProxy.setVictoryMode(false);
@@ -1011,6 +1204,8 @@ function getHintData(hintCfg) {
     sceneProxy.setActiveTank(mission.tankIndex);
 
     // Hide all interaction areas first
+    stopTurboTimer();
+    updateTurboTelemetryUI();
     elCalArea.style.display = 'none';
     elOptionsGrid.style.display = 'none';
     elDragArea.style.display = 'none';
@@ -1054,6 +1249,12 @@ function getHintData(hintCfg) {
         elStepGroup.appendChild(btn);
       });
       updateCalibrationUI(mission);
+      if (state.gameMode === 'turbo') {
+        startTurboTimer(mission.timeLimitSec || 20);
+      } else {
+        stopTurboTimer();
+        updateTurboTelemetryUI();
+      }
     } else if (mission.type === 'drag_drop') {
       sceneProxy.setTankLevel(mission.tankIndex, (mission.tankPercent || 50) / 100, false);
       renderDragDropUI(mission);
@@ -1102,16 +1303,19 @@ function getHintData(hintCfg) {
     }
   }
 
-  function handleCalibrationConfirm() {
+  function handleCalibrationConfirm(isTimeout = false) {
     const mission = state.missions[state.currentIndex];
     if (!mission || state.missionAnswered) return;
+    stopTurboTimer();
     sceneProxy.triggerDeskButtonPress(4);
     const ratio = mission.total > 0 ? state.currentCalValue / mission.total : 0.5;
-    AudioEngine.playEnergyShot(ratio);
-    sceneProxy.fireLaserBeam(mission.tankIndex, 0x10b981, 4);
+    if (!isTimeout) {
+      AudioEngine.playEnergyShot(ratio);
+      sceneProxy.fireLaserBeam(mission.tankIndex, 0x10b981, 4);
+    }
 
     const isCorrect = state.currentCalValue === mission.targetValue;
-    onQuestionResult(mission, isCorrect, mission.correctAnswerText);
+    onQuestionResult(mission, isCorrect, mission.correctAnswerText, { isTimeout });
   }
 
   function handleOptionAnswer(mission, selectedLabel, btnEl, btnIdx) {
@@ -1144,8 +1348,9 @@ function getHintData(hintCfg) {
    * - Acerto: animação de sucesso + som de acerto + explicação breve + atualiza pontuação
    * - Erro: NÃO encerra a partida + mostra resposta correta + explicação passo a passo + permite continuar
    */
-  function onQuestionResult(mission, isCorrect, correctAnswerDisplay) {
+  function onQuestionResult(mission, isCorrect, correctAnswerDisplay, meta = {}) {
     state.missionAnswered = true;
+    stopTurboTimer();
 
     // Track skill breakdown for real reports
     const sk = mission.skill || 'calculo';
@@ -1162,15 +1367,38 @@ function getHintData(hintCfg) {
     sceneProxy.setTankLevel(mission.tankIndex, targetPct / 100, isCorrect);
     if (mission.type === 'calibrate' && !isCorrect) {
       elVisualStage.innerHTML = renderTankSvg(targetPct, `Alvo correto: ${mission.targetValue} ${mission.shortUnit} (${targetPct}%)`, false);
+      elVisualStage.style.display = 'flex';
+    }
+
+    let turboEval = null;
+    if (state.gameMode === 'turbo' && mission.type === 'calibrate') {
+      const nextStreak = isCorrect ? state.currentStreak + 1 : 0;
+      turboEval = evaluateTurboPrecision(
+        state.currentCalValue,
+        mission.targetValue,
+        mission.total,
+        state.turboRemainingSec,
+        nextStreak
+      );
+      state.turboPrecisionSum += turboEval.precisionPct;
+      state.turboAnsweredCount += 1;
     }
 
     if (isCorrect) {
       state.correctCount += 1;
       state.currentStreak += 1;
+      if (state.currentStreak > state.turboMaxCombo) {
+        state.turboMaxCombo = state.currentStreak;
+      }
       state.skillBreakdown[sk].correct += 1;
-      const ptsGained = 100 + Math.min(50, (state.currentStreak - 1) * 15);
+      let ptsGained = 100 + Math.min(50, (state.currentStreak - 1) * 15);
+      if (turboEval) {
+        ptsGained = turboEval.points;
+        state.turboSpeedBonusTotal += turboEval.speedBonus;
+      }
       state.score += ptsGained;
       elHudScoreNum.textContent = `${state.score} pts`;
+      updateTurboTelemetryUI();
 
       AudioEngine.playSuccess();
       sceneProxy.triggerSuccessEffect(mission.tankIndex);
@@ -1179,10 +1407,21 @@ function getHintData(hintCfg) {
       newMedals.forEach(m => state.sessionMedals.push(m.title));
 
       elFeedbackRow.className = 'feedback-row visible success';
-      elFeedbackMsg.innerHTML = `
-        <div class="fb-title">🎉 Muito bem! (+${ptsGained} pontos)</div>
-        <div class="fb-explain">${mission.explanation}</div>
-      `;
+      if (turboEval) {
+        const bonusParts = [];
+        if (turboEval.speedBonus > 0) bonusParts.push(`+${turboEval.speedBonus} tempo`);
+        if (turboEval.comboBonus > 0) bonusParts.push(`+${turboEval.comboBonus} combo x${state.currentStreak}`);
+        const bonusTxt = bonusParts.length > 0 ? ` (${bonusParts.join(' · ')})` : '';
+        elFeedbackMsg.innerHTML = `
+          <div class="fb-title">⚡ ${turboEval.tierLabel} (+${ptsGained} pts${bonusTxt})</div>
+          <div class="fb-explain">${mission.explanation}</div>
+        `;
+      } else {
+        elFeedbackMsg.innerHTML = `
+          <div class="fb-title">🎉 Muito bem! (+${ptsGained} pontos)</div>
+          <div class="fb-explain">${mission.explanation}</div>
+        `;
+      }
 
       if (AudioEngine.isVoiceEnabled() && AudioEngine.isAutoReadEnabled()) {
         AudioEngine.speak(`Muito bem! ${mission.explanation}`, setSpeakingUI);
@@ -1190,6 +1429,7 @@ function getHintData(hintCfg) {
     } else {
       state.wrongCount += 1;
       state.currentStreak = 0;
+      updateTurboTelemetryUI();
 
       AudioEngine.playError();
       sceneProxy.triggerErrorEffect();
@@ -1198,9 +1438,15 @@ function getHintData(hintCfg) {
         .map(s => `<li>${s}</li>`)
         .join('');
 
+      const missHeader = meta.isTimeout
+        ? `⏱ Tempo esgotado! ${turboEval ? `${turboEval.tierLabel} · ` : ''}O alvo exato era: <strong>${correctAnswerDisplay}</strong>`
+        : turboEval
+          ? `🎯 ${turboEval.tierLabel} (você calibrou ${state.currentCalValue} ${mission.shortUnit}, alvo: <strong>${correctAnswerDisplay}</strong>)`
+          : `💡 Quase lá! A resposta correta é: <strong>${correctAnswerDisplay}</strong>`;
+
       elFeedbackRow.className = 'feedback-row visible retry';
       elFeedbackMsg.innerHTML = `
-        <div class="fb-title">💡 Quase lá! A resposta correta é: <strong>${correctAnswerDisplay}</strong></div>
+        <div class="fb-title">${missHeader}</div>
         <div class="fb-explain">Veja o passo a passo para aprender:</div>
         <ul class="fb-steps">${stepsHtml}</ul>
       `;
@@ -1224,19 +1470,38 @@ function getHintData(hintCfg) {
     state.screen = 'victory';
     AudioEngine.stopSpeech();
 
-    const total = state.missions.length || 4;
+    const isTurbo = state.gameMode === 'turbo';
+    stopTurboTimer();
+
+    const total = state.missions.length || (isTurbo ? TURBO_CONFIG.missionsPerRun : 4);
     const isPerfectPhase = total > 0 && state.correctCount === total && state.wrongCount === 0;
     const accuracy = Math.round((state.correctCount / total) * 100);
+    const avgPrecision = isTurbo && state.turboAnsweredCount > 0
+      ? Math.round(state.turboPrecisionSum / state.turboAnsweredCount)
+      : accuracy;
     const durationSeconds = Math.max(1, Math.round((Date.now() - state.startTimeMs) / 1000));
     const starsEarned = accuracy >= 90 ? 3 : accuracy >= 50 ? 2 : 1;
 
     if (elMissionProgressFill) elMissionProgressFill.style.width = '100%';
 
-    // Unlock next phase progressively!
-    markPhaseCompleted(state.grade, state.selectedPhase);
+    // Unlock next phase progressively ONLY in campaign mode; save Turbo personal record in Turbo mode
+    let turboRecordResult = null;
+    if (isTurbo) {
+      turboRecordResult = saveTurboRecord(state.grade, {
+        score: state.score,
+        avgPrecision,
+        maxCombo: state.turboMaxCombo,
+        perfectCount: state.correctCount,
+        totalMissions: total
+      });
+    } else {
+      markPhaseCompleted(state.grade, state.selectedPhase);
+    }
     AchievementManager.recordPhaseComplete(state.grade, starsEarned);
 
-    if (starsEarned === 3) {
+    if (isPerfectPhase) {
+      AudioEngine.playPerfectCelebration();
+    } else if (starsEarned === 3) {
       AudioEngine.playThreeStarFanfare();
     } else {
       AudioEngine.playVictory();
@@ -1248,15 +1513,26 @@ function getHintData(hintCfg) {
 
     // Animação festiva com confetes na tela quando acertar TODAS as questões da fase
     const elPerfectBanner = document.getElementById('victory-perfect-banner');
-    if (elPerfectBanner) elPerfectBanner.classList.toggle('visible', isPerfectPhase);
+    if (elPerfectBanner) {
+      elPerfectBanner.classList.toggle('visible', isPerfectPhase);
+      if (isTurbo && isPerfectPhase) {
+        elPerfectBanner.innerHTML = '<span aria-hidden="true">⚡🎉</span><span>100% PRECISÃO TURBO! Todos os 6 tanques 3D calibrados perfeitamente!</span><span aria-hidden="true">🎊</span>';
+      } else {
+        elPerfectBanner.innerHTML = '<span aria-hidden="true">🎉</span><span>100% PERFEITO! Você acertou todas as questões da fase!</span><span aria-hidden="true">🎊</span>';
+      }
+    }
     if (isPerfectPhase) {
       ConfettiCelebration.launch();
     } else {
       ConfettiCelebration.stop();
     }
 
-    const motivationalMsg =
-      isPerfectPhase
+    const recordTag = isTurbo && turboRecordResult?.isNewRecord ? ' 🏆 Novo Recorde Pessoal!' : '';
+    const motivationalMsg = isTurbo
+      ? isPerfectPhase
+        ? `Velocidade e precisão lendárias, ${state.studentName}! Você calibrou os ${total} tanques 3D com 100% de precisão e bônus de +${state.turboSpeedBonusTotal} pts de tempo!${recordTag}`
+        : `Desafio Turbo concluído, ${state.studentName}! Precisão média de ${avgPrecision}% e combo máximo x${state.turboMaxCombo}. Jogue novamente para bater seu recorde!${recordTag}`
+      : isPerfectPhase
         ? `Incrível, ${state.studentName}! Você acertou TODAS as questões da fase sem nenhum erro! Desempenho perfeito de engenharia!`
         : starsEarned === 3
           ? `Incrível, ${state.studentName}! Desempenho brilhante de engenharia! Você dominou esta fase!`
@@ -1264,15 +1540,22 @@ function getHintData(hintCfg) {
             ? `Ótimo trabalho, ${state.studentName}! Você está evoluindo muito em porcentagens. Continue assim!`
             : `Parabéns por concluir a fase, ${state.studentName}! Cada tentativa fortalece seu aprendizado. Tente novamente para conquistar 3 estrelas!`;
 
-    document.getElementById('victory-level-kicker').textContent =
-      `${state.grade}º Ano · Fase ${state.selectedPhase} de 10 Concluída · Turma ${state.classRoom}`;
-    document.getElementById('victory-title').textContent = `Missão Cumprida, ${state.studentName}!`;
+    document.getElementById('victory-level-kicker').textContent = isTurbo
+      ? `⚡ Modo Turbo 3D · ${state.grade}º Ano · Turma ${state.classRoom}${recordTag}`
+      : `${state.grade}º Ano · Fase ${state.selectedPhase} de 10 Concluída · Turma ${state.classRoom}`;
+    document.getElementById('victory-title').textContent = isTurbo
+      ? `Calibração Turbo Concluída, ${state.studentName}!`
+      : `Missão Cumprida, ${state.studentName}!`;
     document.getElementById('victory-subtitle').textContent = motivationalMsg;
 
     document.getElementById('stat-score').textContent = `${state.score} pts`;
-    document.getElementById('stat-accuracy').textContent = `${accuracy}%`;
-    document.getElementById('stat-hits-errors').textContent = `${state.correctCount} acertos · ${state.wrongCount} erros`;
-    document.getElementById('stat-time').textContent = formatDuration(durationSeconds);
+    document.getElementById('stat-accuracy').textContent = isTurbo ? `${avgPrecision}% prec.` : `${accuracy}%`;
+    document.getElementById('stat-hits-errors').textContent = isTurbo
+      ? `${state.correctCount}/${total} · Combo x${state.turboMaxCombo}`
+      : `${state.correctCount} acertos · ${state.wrongCount} erros`;
+    document.getElementById('stat-time').textContent = isTurbo
+      ? `${formatDuration(durationSeconds)} (+${state.turboSpeedBonusTotal})`
+      : formatDuration(durationSeconds);
 
     // Medals earned display
     const medalsWrap = document.getElementById('victory-medals-list');
@@ -1297,9 +1580,9 @@ function getHintData(hintCfg) {
       starsContainer.appendChild(svg);
     }
 
-    // Next Phase button
+    // Next Phase button (hidden in Turbo mode; shows "JOGAR NOVAMENTE" prominently)
     const btnNextPhase = document.getElementById('btn-next-phase');
-    if (state.selectedPhase < 10) {
+    if (!isTurbo && state.selectedPhase < 10) {
       btnNextPhase.style.display = 'inline-flex';
       btnNextPhase.textContent = `Ir para Fase ${state.selectedPhase + 1} →`;
     } else {
@@ -1688,6 +1971,8 @@ function getHintData(hintCfg) {
      ========================================================================= */
   elGradeBtn4.addEventListener('click', () => selectGrade(4));
   elGradeBtn5.addEventListener('click', () => selectGrade(5));
+  if (elModeBtnCampaign) elModeBtnCampaign.addEventListener('click', () => selectGameMode('campaign'));
+  if (elModeBtnTurbo) elModeBtnTurbo.addEventListener('click', () => selectGameMode('turbo'));
   elBtnStartGame.addEventListener('click', () => startPhaseGame());
 
   document.getElementById('btn-start-listen').addEventListener('click', () => {
@@ -1887,6 +2172,21 @@ function getHintData(hintCfg) {
     }
   });
 
+  // Interactive Tutorial controller
+  const TutorialController = createTutorialController({
+    overlay: elTutorialOverlay,
+    audio: AudioEngine,
+    sceneProxy,
+    setSpeakingUI
+  });
+  const openInteractiveTutorial = () => {
+    AudioEngine.playClick();
+    closeAllSecondaryModals();
+    TutorialController.open(0);
+  };
+  document.getElementById('btn-open-tutorial').addEventListener('click', openInteractiveTutorial);
+  document.getElementById('btn-start-tutorial').addEventListener('click', openInteractiveTutorial);
+
   // Glossary controls
   document.getElementById('btn-open-glossary').addEventListener('click', () => { AudioEngine.playClick(); GlossaryController.open(); });
   document.getElementById('btn-start-glossary').addEventListener('click', () => { AudioEngine.playClick(); GlossaryController.open(); });
@@ -1897,7 +2197,7 @@ function getHintData(hintCfg) {
     AudioEngine.speak(GlossaryController.getNarrationText(), setSpeakingUI, true);
   });
 
-  // Keyboard shortcuts
+  // Keyboard shortcuts (including fast precision calibration keys!)
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeAllSecondaryModals();
@@ -1907,6 +2207,23 @@ function getHintData(hintCfg) {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if (e.key.toLowerCase() === 'h') elBtnCollapse.click();
     if (e.key.toLowerCase() === 'r') AudioEngine.speak(getCurrentNarrationText(), setSpeakingUI, true);
+
+    const activeMission = state.missions[state.currentIndex];
+    if (activeMission && activeMission.type === 'calibrate' && !state.missionAnswered) {
+      const stepButtons = [...elStepGroup.querySelectorAll('button')];
+      if (e.key === 'ArrowRight' && stepButtons.length >= 4) {
+        e.preventDefault();
+        // index 2 = fine positive, index 3 = coarse positive
+        stepButtons[e.shiftKey ? 3 : 2].click();
+      } else if (e.key === 'ArrowLeft' && stepButtons.length >= 4) {
+        e.preventDefault();
+        // index 1 = fine negative, index 0 = coarse negative
+        stepButtons[e.shiftKey ? 0 : 1].click();
+      } else if (e.key === 'Enter' && !elBtnConfirm.disabled) {
+        e.preventDefault();
+        handleCalibrationConfirm(false);
+      }
+    }
   });
 
   // Initial UI Sync

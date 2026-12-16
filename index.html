@@ -141,6 +141,109 @@
       height: 100%;
     }
 
+    /* Floating Liquid Energy Theme Selector inside #scene-container */
+    .scene-theme-selector {
+      position: absolute;
+      top: 66px;
+      right: 14px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border-radius: 14px;
+      background: rgba(15, 28, 52, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      box-shadow: 0 10px 26px rgba(4, 12, 28, 0.45);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      pointer-events: auto;
+    }
+
+    .scene-theme-label {
+      font-family: var(--font-display);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      padding: 0 4px 0 2px;
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .scene-theme-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 4px 9px;
+      border-radius: 9px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.72);
+      color: #f1f5f9;
+      font-family: var(--font-body);
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.15s var(--ease-out), border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .scene-theme-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.55);
+      background: rgba(51, 65, 85, 0.9);
+    }
+
+    .scene-theme-btn.active {
+      border-color: var(--swatch-color, #38bdf8);
+      background: rgba(15, 23, 42, 0.96);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--swatch-color, #38bdf8) 38%, transparent),
+                  0 0 14px color-mix(in srgb, var(--swatch-color, #38bdf8) 45%, transparent);
+      color: #ffffff;
+    }
+
+    .scene-theme-swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--swatch-bg, var(--swatch-color, #38bdf8));
+      box-shadow: 0 0 8px var(--swatch-color, #38bdf8);
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+    }
+
+    body.high-contrast .scene-theme-selector {
+      background: #000000;
+      border: 2px solid #facc15;
+    }
+    body.high-contrast .scene-theme-btn {
+      background: #000000;
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+    body.high-contrast .scene-theme-btn.active {
+      border-color: #facc15;
+      color: #facc15;
+    }
+
+    @media (max-width: 960px) {
+      .scene-theme-selector {
+        top: auto;
+        bottom: 14px;
+        right: 12px;
+        padding: 5px 7px;
+      }
+      .scene-theme-label,
+      .scene-theme-name {
+        display: none;
+      }
+      .scene-theme-btn {
+        padding: 5px 7px;
+      }
+    }
+
     button:focus-visible,
     input:focus-visible,
     select:focus-visible {
@@ -1029,6 +1132,320 @@
       100% { transform: scale(1); opacity: 1; }
     }
 
+    /* Extra Mode: Turbo Tempo & Precisão 3D */
+    .mode-switch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-card);
+      background: var(--surface-soft);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .mode-card:hover { transform: translateY(-1px); border-color: #38bdf8; }
+    .mode-card.selected {
+      background: #eff6ff;
+      border-color: var(--brand-primary);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.16);
+    }
+    .mode-card.turbo-card.selected {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border-color: #d97706;
+      box-shadow: 0 6px 18px rgba(217, 119, 6, 0.22);
+    }
+    .mode-card-title { font-family: var(--font-display); font-size: 1rem; font-weight: 800; color: var(--text-primary); }
+    .mode-card-desc { font-size: 0.84rem; color: var(--text-secondary); line-height: 1.35; }
+
+    .turbo-briefing-card {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      border: 2px solid #f59e0b;
+      color: #f8fafc;
+    }
+    .turbo-briefing-card.visible { display: flex; }
+    .turbo-briefing-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .turbo-briefing-title { font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; color: #fde047; }
+    .turbo-briefing-pill {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid #f59e0b;
+      color: #fef08a;
+    }
+    .turbo-rules-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: #e2e8f0;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .turbo-record-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.28);
+    }
+    .turbo-rec-item {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+    .turbo-rec-val { font-family: var(--font-mono); font-size: 1.02rem; font-weight: 800; color: #38bdf8; }
+    .turbo-rec-lbl { font-size: 0.72rem; color: #cbd5e1; }
+
+    /* Live Turbo HUD Bar inside Gameplay Dock */
+    .turbo-live-bar {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #0f172a 0%, #1e293b 100%);
+      border: 2px solid #0284c7;
+      color: #ffffff;
+    }
+    .turbo-live-bar.visible { display: flex; flex-wrap: wrap; }
+    .turbo-live-bar.warning { border-color: #f59e0b; }
+    .turbo-live-bar.danger { border-color: #ef4444; animation: turboPulse 0.65s infinite alternate; }
+    @keyframes turboPulse {
+      from { box-shadow: 0 0 0 rgba(239, 68, 68, 0.1); }
+      to { box-shadow: 0 0 16px rgba(239, 68, 68, 0.55); }
+    }
+    .turbo-timer-readout {
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 800;
+      min-width: 74px;
+      color: #38bdf8;
+    }
+    .turbo-live-bar.warning .turbo-timer-readout { color: #fbbf24; }
+    .turbo-live-bar.danger .turbo-timer-readout { color: #fca5a5; }
+    .turbo-timer-track {
+      flex: 1;
+      min-width: 120px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .turbo-timer-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #06b6d4, #38bdf8);
+      transition: width 0.12s linear, background-color 0.2s ease;
+    }
+    .turbo-live-bar.warning .turbo-timer-fill { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+    .turbo-live-bar.danger .turbo-timer-fill { background: linear-gradient(90deg, #dc2626, #f87171); }
+    .turbo-stat-chip {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    .turbo-stat-chip.combo-hot { background: #f59e0b; color: #0f172a; }
+    .cal-kbd-hint {
+      display: none;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      text-align: right;
+    }
+    .cal-kbd-hint.visible { display: block; }
+
+    @media (max-width: 860px) {
+      .mode-switch-grid, .turbo-record-strip { grid-template-columns: 1fr; }
+    }
+
+    /* Interactive Tutorial Modal */
+    .tut-header-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .tut-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tut-dot {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      background: #cbd5e1;
+      cursor: pointer;
+      padding: 0;
+      transition: background 0.2s ease, transform 0.15s ease;
+    }
+    .tut-dot.done { background: #10b981; }
+    .tut-dot.active { background: var(--brand-primary); transform: scaleY(1.25); }
+    .tut-lead {
+      margin: 0 0 14px;
+      font-size: 0.96rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+    }
+    .tut-interactive-split {
+      display: grid;
+      grid-template-columns: 136px 1fr;
+      gap: 16px;
+      align-items: center;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--surface-soft);
+      border: 2px solid var(--border-card);
+    }
+    .tut-tank-preview { display: flex; justify-content: center; }
+    .tut-demo-controls { display: flex; flex-direction: column; gap: 10px; }
+    .tut-pct-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tut-pct-btn {
+      flex: 1;
+      min-width: 60px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 2px solid var(--border-card);
+      background: #ffffff;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .tut-pct-btn:hover { transform: translateY(-1px); border-color: #38bdf8; }
+    .tut-pct-btn.tested { border-color: #10b981; }
+    .tut-pct-btn.active { background: var(--brand-primary); border-color: var(--brand-primary); color: #ffffff; }
+    .tut-callout {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid var(--border-card);
+    }
+    .tut-callout-title { font-family: var(--font-display); font-weight: 800; color: var(--brand-primary); margin-bottom: 2px; }
+    .tut-callout-text { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.4; }
+    .tut-progress-note { font-size: 0.84rem; font-weight: 700; color: #059669; }
+    .tut-cal-readout {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1.5px solid var(--border-card);
+      font-size: 0.96rem;
+    }
+    .tut-cal-readout strong { font-family: var(--font-mono); color: var(--brand-primary); font-size: 1.08rem; }
+    .tut-step-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .tut-feedback {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .tut-feedback.ok { background: #ecfdf5; border: 1.5px solid #10b981; color: #065f46; }
+    .tut-feedback.hint { background: #fffbeb; border: 1.5px solid #f59e0b; color: #92400e; }
+    .tut-modes-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tut-mode-box {
+      padding: 12px;
+      border-radius: 12px;
+      background: #eff6ff;
+      border: 2px solid #93c5fd;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      line-height: 1.4;
+    }
+    .tut-mode-box.turbo { background: #fffbeb; border-color: #f59e0b; }
+    .tut-mode-box p { margin: 4px 0 0; }
+    .tut-mode-title { font-family: var(--font-display); font-weight: 800; color: var(--text-primary); font-size: 0.96rem; }
+    .tut-mini-quiz {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      border: 2px solid var(--border-card);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tut-mini-quiz-q { font-weight: 700; color: var(--text-primary); font-size: 0.96rem; }
+    .tut-quiz-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .tut-quiz-opt {
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border-card);
+      background: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 1.04rem;
+      font-weight: 800;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .tut-quiz-opt.correct { background: #d1fae5; border-color: #10b981; color: #065f46; }
+    .tut-quiz-opt.wrong { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+    .tut-tips-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .tut-tip-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-soft);
+      border: 1.5px solid var(--border-card);
+      font-size: 0.88rem;
+      line-height: 1.4;
+      color: var(--text-secondary);
+    }
+    .tut-tip-ico { font-size: 1.35rem; line-height: 1; }
+    @media (max-width: 720px) {
+      .tut-interactive-split, .tut-modes-grid, .tut-tips-grid { grid-template-columns: 1fr; }
+    }
+
     @media (max-width: 860px) {
       .id-fields-grid, .level-grid, .badges-grid, .a11y-grid, .glossary-body { grid-template-columns: 1fr; }
       .phase-selector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1046,7 +1463,31 @@
 </head>
 <body>
   <!-- Fullscreen Interactive 3D / 2D Control Room Viewport -->
-  <div id="scene-container" aria-label="Cenário interativo da Sala Técnica de Controle com quatro tanques de energia e bancada"></div>
+  <div id="scene-container" aria-label="Cenário interativo da Sala Técnica de Controle com quatro tanques de energia e bancada">
+    <div id="liquid-theme-selector" class="scene-theme-selector" role="group" aria-label="Tema de cor da energia líquida dos tanques">
+      <span class="scene-theme-label" aria-hidden="true">Energia:</span>
+      <button type="button" class="scene-theme-btn" data-liquid-theme="neon-blue" aria-pressed="false" title="Azul Neon" style="--swatch-color: #00e5ff; --swatch-bg: linear-gradient(135deg, #0284c7, #00e5ff);">
+        <span class="scene-theme-swatch" aria-hidden="true"></span>
+        <span class="scene-theme-name">Azul Neon</span>
+      </button>
+      <button type="button" class="scene-theme-btn" data-liquid-theme="plasma-purple" aria-pressed="false" title="Roxo Plasma" style="--swatch-color: #e879f9; --swatch-bg: linear-gradient(135deg, #7e22ce, #e879f9);">
+        <span class="scene-theme-swatch" aria-hidden="true"></span>
+        <span class="scene-theme-name">Roxo Plasma</span>
+      </button>
+      <button type="button" class="scene-theme-btn" data-liquid-theme="radioactive-green" aria-pressed="false" title="Verde Radioativo" style="--swatch-color: #39ff14; --swatch-bg: linear-gradient(135deg, #16a34a, #39ff14);">
+        <span class="scene-theme-swatch" aria-hidden="true"></span>
+        <span class="scene-theme-name">Verde Radioativo</span>
+      </button>
+      <button type="button" class="scene-theme-btn" data-liquid-theme="solar-magma" aria-pressed="false" title="Lava Solar" style="--swatch-color: #ff7b00; --swatch-bg: linear-gradient(135deg, #dc2626, #facc15);">
+        <span class="scene-theme-swatch" aria-hidden="true"></span>
+        <span class="scene-theme-name">Lava Solar</span>
+      </button>
+      <button type="button" class="scene-theme-btn active" data-liquid-theme="classic" aria-pressed="true" title="Cores por Nível (Padrão)" style="--swatch-color: #38bdf8; --swatch-bg: conic-gradient(#ef4444, #f59e0b, #10b981, #06b6d4, #ef4444);">
+        <span class="scene-theme-swatch" aria-hidden="true"></span>
+        <span class="scene-theme-name">Padrão</span>
+      </button>
+    </div>
+  </div>
 
   <!-- HUD Overlay Layer -->
   <div id="hud-layer">
@@ -1064,6 +1505,10 @@
       </div>
 
       <nav class="top-actions" aria-label="Controles principais">
+        <button id="btn-open-tutorial" class="top-btn" type="button" title="Abrir tutorial interativo passo a passo">
+          <span aria-hidden="true">🎓</span>
+          <span class="btn-text-hide-sm">Tutorial</span>
+        </button>
         <button id="btn-open-glossary" class="top-btn" type="button" title="Abrir glossário ilustrado de frações e porcentagens">
           <span aria-hidden="true">📘</span>
           <span class="btn-text-hide-sm">Glossário</span>
@@ -1141,6 +1586,16 @@
           <div id="fraction-visual" class="fraction-visual"></div>
         </div>
 
+        <!-- Live Turbo Telemetry Bar (visible only in Modo Turbo 3D) -->
+        <div id="turbo-live-bar" class="turbo-live-bar" role="timer" aria-live="off">
+          <div id="turbo-timer-text" class="turbo-timer-readout">⏱ 20.0s</div>
+          <div class="turbo-timer-track" aria-hidden="true">
+            <div id="turbo-timer-fill" class="turbo-timer-fill"></div>
+          </div>
+          <div id="turbo-precision-chip" class="turbo-stat-chip">🎯 Precisão: 100%</div>
+          <div id="turbo-combo-chip" class="turbo-stat-chip">🔥 Combo x0</div>
+        </div>
+
         <!-- Modality 1: Tank Calibration -->
         <div id="calibrate-area" class="calibrate-area" style="display: none;">
           <div class="meter-row">
@@ -1161,6 +1616,7 @@
               Confirmar Nível
             </button>
           </div>
+          <div id="cal-kbd-hint" class="cal-kbd-hint">Dica rápida: use as setas <strong>← / →</strong> para ajuste fino, <strong>Shift + ← / →</strong> para passo grande e <strong>Enter</strong> para confirmar!</div>
         </div>
 
         <!-- Modalities 2-8: Choice, True/False, Complete, Visual Match, Chart, Compare, Shopping -->
@@ -1221,11 +1677,55 @@
         </button>
       </div>
 
-      <div class="field-label" style="margin-bottom: 8px;">2. Escolha a Fase (desbloqueio progressivo — 4 questões por fase):</div>
-      <div id="phase-selector-grid" class="phase-selector-grid" aria-label="Mapa de 10 fases"></div>
+      <div class="field-label" style="margin-bottom: 8px;">2. Escolha o Modo de Jogo:</div>
+      <div class="mode-switch-grid" role="radiogroup" aria-label="Seleção do modo de jogo">
+        <button id="mode-btn-campaign" class="mode-card selected" type="button" role="radio" aria-checked="true">
+          <div class="mode-card-title">🗺️ Modo Campanha (10 Fases)</div>
+          <div class="mode-card-desc">Avance pelas 10 fases com 9 modalidades variadas, gráficos, compras, frações e calibração.</div>
+        </button>
+        <button id="mode-btn-turbo" class="mode-card turbo-card" type="button" role="radio" aria-checked="false">
+          <div class="mode-card-title">⚡ Modo Extra: Tempo &amp; Precisão 3D</div>
+          <div class="mode-card-desc">6 calibrações cronometradas nos tanques 3D com bônus de velocidade, combo e precisão cirúrgica!</div>
+        </button>
+      </div>
+
+      <div id="campaign-phase-section">
+        <div class="field-label" style="margin-bottom: 8px;">3. Escolha a Fase (desbloqueio progressivo — 4 questões por fase):</div>
+        <div id="phase-selector-grid" class="phase-selector-grid" aria-label="Mapa de 10 fases"></div>
+      </div>
+
+      <div id="turbo-briefing-card" class="turbo-briefing-card" aria-live="polite">
+        <div class="turbo-briefing-head">
+          <div class="turbo-briefing-title">⚡ Desafio Relâmpago de Calibração 3D</div>
+          <span id="turbo-time-badge" class="turbo-briefing-pill">25s por tanque · 6 tanques</span>
+        </div>
+        <ul class="turbo-rules-list">
+          <li>Calibre <strong>6 tanques 3D seguidos</strong> exatamente na porcentagem pedida antes de o cronômetro zerar.</li>
+          <li><strong>Bônus de Velocidade:</strong> quanto mais segundos sobrarem, maior sua pontuação!</li>
+          <li><strong>Precisão &amp; Combo:</strong> acertos exatos consecutivos aumentam o multiplicador de combo e disparam confetes no 6/6!</li>
+        </ul>
+        <div class="turbo-record-strip">
+          <div class="turbo-rec-item">
+            <div id="turbo-best-score" class="turbo-rec-val">—</div>
+            <div class="turbo-rec-lbl">Recorde de Pontos</div>
+          </div>
+          <div class="turbo-rec-item">
+            <div id="turbo-best-precision" class="turbo-rec-val">—</div>
+            <div class="turbo-rec-lbl">Melhor Precisão</div>
+          </div>
+          <div class="turbo-rec-item">
+            <div id="turbo-best-combo" class="turbo-rec-val">—</div>
+            <div class="turbo-rec-lbl">Maior Combo</div>
+          </div>
+        </div>
+      </div>
 
       <div class="modal-footer">
         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button id="btn-start-tutorial" class="btn-secondary" type="button">
+            <span aria-hidden="true">🎓</span>
+            <span>Tutorial Interativo</span>
+          </button>
           <button id="btn-start-listen" class="btn-secondary" type="button">
             <span aria-hidden="true">🔊</span>
             <span>Ouvir</span>
@@ -1468,6 +1968,34 @@
       <div id="toast-title" class="toast-title">Primeira Faísca</div>
     </div>
   </button>
+
+  <!-- Interactive Guided Tutorial Modal -->
+  <div id="tutorial-overlay" class="center-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-step-title">
+    <section class="modal-card">
+      <div class="tut-header-row">
+        <div>
+          <div id="tut-step-kicker" class="modal-kicker">Passo 1 de 4 · Tutorial Interativo</div>
+          <h2 id="tut-step-title" class="modal-title" style="margin-bottom: 0;">Como Jogar a Missão Porcentagem</h2>
+        </div>
+        <button id="btn-close-tutorial" class="btn-secondary" type="button" style="min-height: 40px;">Fechar</button>
+      </div>
+
+      <div id="tut-step-dots" class="tut-dots" aria-label="Progresso do tutorial"></div>
+
+      <div id="tut-step-body"></div>
+
+      <div class="modal-footer" style="margin-top: 16px;">
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-tut-prev" class="btn-secondary" type="button">← Anterior</button>
+          <button id="btn-tut-listen" class="btn-secondary" type="button">
+            <span aria-hidden="true">🔊</span>
+            <span>Ouvir Passo</span>
+          </button>
+        </div>
+        <button id="btn-tut-next" class="btn-primary" type="button">Próximo Passo →</button>
+      </div>
+    </section>
+  </div>
 
   <!-- Fullscreen Festive Confetti Canvas (Perfect Phase Celebration) -->
   <canvas id="confetti-overlay-canvas" class="confetti-overlay-canvas" aria-hidden="true"></canvas>

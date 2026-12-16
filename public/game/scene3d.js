@@ -16,6 +16,74 @@ const TANK_NAMES = [
   'Tanque Delta T-04'
 ];
 
+const LIQUID_THEMES = {
+  classic: {
+    id: 'classic',
+    low: 0xef4444,
+    mid: 0xf59e0b,
+    high: 0x10b981,
+    stabilized: 0x06b6d4,
+    accent: 0x38bdf8,
+    foam: 0xe0f8ff,
+    bubbleColor: 0xf0f9ff,
+    bubbleEmissive: 0xbae6fd,
+    emissiveBoost: 0.0,
+    consoleHex: null
+  },
+  'neon-blue': {
+    id: 'neon-blue',
+    low: 0x0284c7,
+    mid: 0x00d4ff,
+    high: 0x38f9ff,
+    stabilized: 0x67e8f9,
+    accent: 0x7dd3fc,
+    foam: 0xd8fbff,
+    bubbleColor: 0xe0faff,
+    bubbleEmissive: 0x38e8ff,
+    emissiveBoost: 0.24,
+    consoleHex: '#00e5ff'
+  },
+  'plasma-purple': {
+    id: 'plasma-purple',
+    low: 0x7e22ce,
+    mid: 0xa855f7,
+    high: 0xe879f9,
+    stabilized: 0xf0abfc,
+    accent: 0xf0abfc,
+    foam: 0xfce7ff,
+    bubbleColor: 0xfaf5ff,
+    bubbleEmissive: 0xd946ef,
+    emissiveBoost: 0.26,
+    consoleHex: '#d946ef'
+  },
+  'radioactive-green': {
+    id: 'radioactive-green',
+    low: 0x16a34a,
+    mid: 0x4ade80,
+    high: 0x39ff14,
+    stabilized: 0xa3ff12,
+    accent: 0xbef264,
+    foam: 0xe9ffd1,
+    bubbleColor: 0xf0ffe0,
+    bubbleEmissive: 0x4ade80,
+    emissiveBoost: 0.26,
+    consoleHex: '#39ff14'
+  },
+  'solar-magma': {
+    id: 'solar-magma',
+    low: 0xdc2626,
+    mid: 0xff6b00,
+    high: 0xfacc15,
+    stabilized: 0xfde047,
+    accent: 0xfdba74,
+    foam: 0xfff5d6,
+    bubbleColor: 0xfffbeb,
+    bubbleEmissive: 0xfb923c,
+    emissiveBoost: 0.22,
+    consoleHex: '#ff7b00'
+  }
+};
+
 function drawRoundedRect(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -67,6 +135,22 @@ export class ControlRoom3D {
     this._colorPipeIdle = new THREE.Color(0x38bdf8);
     this._dummy = new THREE.Object3D();
     this._lookTarget = new THREE.Vector3(0, 1.05, -1.2);
+    this.liquidTheme = 'classic';
+    this._themeColors = {};
+    Object.keys(LIQUID_THEMES).forEach((key) => {
+      const cfg = LIQUID_THEMES[key];
+      this._themeColors[key] = {
+        low: new THREE.Color(cfg.low),
+        mid: new THREE.Color(cfg.mid),
+        high: new THREE.Color(cfg.high),
+        stabilized: new THREE.Color(cfg.stabilized),
+        accent: new THREE.Color(cfg.accent),
+        foam: new THREE.Color(cfg.foam),
+        bubbleColor: new THREE.Color(cfg.bubbleColor),
+        bubbleEmissive: new THREE.Color(cfg.bubbleEmissive)
+      };
+    });
+    this.bubbleMat = null;
 
     this.tanks = [];
     this.deskButtons = [];
@@ -147,8 +231,8 @@ export class ControlRoom3D {
       this.renderer.shadowMap.enabled = !this.isSoftwareGl;
       this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-      this.container.innerHTML = '';
-      this.container.appendChild(this.renderer.domElement);
+      this.container.querySelectorAll('canvas').forEach((c) => c.remove());
+      this.container.prepend(this.renderer.domElement);
 
       this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
@@ -696,8 +780,31 @@ export class ControlRoom3D {
       depthWrite: false
     });
     const shadowTex = this.createContactShadowTexture();
-    const bubbleGeo = new THREE.SphereGeometry(0.065, 8, 8);
-    const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+    const waveSurfaceGeo = this.createRadialWaveDiscGeometry(0.722, 6, 32);
+    const bubbleGeo = new THREE.IcosahedronGeometry(0.048, 1);
+    const bubbleMat = new THREE.MeshStandardMaterial({
+      color: 0xf0f9ff,
+      emissive: 0xbae6fd,
+      emissiveIntensity: 0.42,
+      roughness: 0.06,
+      metalness: 0.16,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    bubbleMat.customProgramCacheKey = () => 'energy-tank-bubble-v1';
+    bubbleMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `
+        #include <emissivemap_fragment>
+        vec3 bViewDir = normalize(vViewPosition);
+        float bFresnel = pow(1.0 - clamp(abs(dot(normalize(normal), bViewDir)), 0.0, 1.0), 2.2);
+        totalEmissiveRadiance += mix(emissive, vec3(1.0), 0.35) * (0.22 + bFresnel * 0.95);
+        `
+      );
+    };
+    this.bubbleMat = bubbleMat;
 
     positions.forEach((cfg, idx) => {
       const group = new THREE.Group();
@@ -730,34 +837,256 @@ export class ControlRoom3D {
       group.add(lowerFlange);
 
       const maxLiquidHeight = 2.64;
-      const liquidGeo = new THREE.CylinderGeometry(0.72, 0.72, 1.0, 20);
+      // Subdivided cylinder so vertex waves deform the liquid surface smoothly
+      const liquidGeo = new THREE.CylinderGeometry(0.72, 0.72, 1.0, 28, 12, false);
       liquidGeo.translate(0, 0.5, 0);
+
+      const liquidUniforms = {
+        uTime: { value: 0 },
+        uSlosh: { value: 0 },
+        uTurbulence: { value: 0 },
+        uFillRate: { value: 0 },
+        uFillHeight: { value: 0.4 },
+        uPour: { value: 0 },
+        uFlowDir: { value: 1 },
+        uFoamTint: { value: new THREE.Color(LIQUID_THEMES.classic.foam) }
+      };
+
       const liquidMat = new THREE.MeshStandardMaterial({
-        color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.55, roughness: 0.22, metalness: 0.08
+        color: 0xef4444,
+        emissive: 0xef4444,
+        emissiveIntensity: 0.52,
+        roughness: 0.16,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.92
       });
+      liquidMat.customProgramCacheKey = () => 'energy-tank-liquid-v3';
+      liquidMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = liquidUniforms.uTime;
+        shader.uniforms.uSlosh = liquidUniforms.uSlosh;
+        shader.uniforms.uTurbulence = liquidUniforms.uTurbulence;
+        shader.uniforms.uFillRate = liquidUniforms.uFillRate;
+        shader.uniforms.uFillHeight = liquidUniforms.uFillHeight;
+        shader.uniforms.uPour = liquidUniforms.uPour;
+        shader.uniforms.uFlowDir = liquidUniforms.uFlowDir;
+        shader.uniforms.uFoamTint = liquidUniforms.uFoamTint;
+
+        shader.vertexShader = `
+          uniform float uTime;
+          uniform float uSlosh;
+          uniform float uTurbulence;
+          uniform float uFillHeight;
+          uniform float uPour;
+          varying float vLiquidY;
+          varying float vWaveCrest;
+          varying vec3 vLiquidPos;
+        ` + shader.vertexShader;
+
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          vLiquidY = position.y;
+          vLiquidPos = position;
+          float topMask = smoothstep(0.42, 1.0, position.y);
+          float radialDist = length(position.xz);
+          float w1 = sin(position.x * 4.4 + uTime * 5.2) * cos(position.z * 4.0 - uTime * 4.1);
+          float w2 = sin((position.x - position.z) * 5.6 - uTime * 6.8) * 0.55;
+          float wTurb = sin(position.x * 9.6 + uTime * 9.2) * cos(position.z * 8.9 - uTime * 8.3) * uTurbulence * 0.55;
+          float wPour = cos(radialDist * 16.0 - uTime * 11.5) * exp(-radialDist * 1.4) * uPour * 0.42;
+          float waveVal = (w1 + w2) * (0.016 + uSlosh * 0.11) + (wTurb + wPour) * 0.09;
+          // Compensate local scale.y so world-space wave height stays natural at every fill level
+          transformed.y += (waveVal * topMask) / max(uFillHeight, 0.28);
+          vWaveCrest = clamp(waveVal * 6.5 * topMask, -0.5, 1.0);
+          `
+        );
+
+        shader.fragmentShader = `
+          uniform float uTime;
+          uniform float uSlosh;
+          uniform float uTurbulence;
+          uniform float uFillRate;
+          uniform float uFlowDir;
+          uniform vec3 uFoamTint;
+          varying float vLiquidY;
+          varying float vWaveCrest;
+          varying vec3 vLiquidPos;
+        ` + shader.fragmentShader;
+
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `
+          #include <emissivemap_fragment>
+          float flowSpeed = (2.4 + abs(uFillRate) * 7.2 + uTurbulence * 3.5) * uFlowDir;
+          float band = 0.5 + 0.5 * sin(vLiquidY * 18.0 - uTime * flowSpeed);
+          float swirlA = 0.5 + 0.5 * sin(vLiquidPos.x * 8.2 + vLiquidPos.z * 7.1 + vLiquidY * 13.0 - uTime * (4.5 + uTurbulence * 4.5));
+          float swirlB = 0.5 + 0.5 * cos(vLiquidPos.x * 6.4 - vLiquidPos.z * 8.8 - vLiquidY * 11.0 + uTime * 5.8);
+          float churn = pow(swirlA * swirlB, 2.0) * (0.08 + uTurbulence * 0.58);
+          float caustic = pow(band, 3.0) * (0.14 + uSlosh * 0.34);
+          float topFoam = smoothstep(0.80, 1.0, vLiquidY) * (0.26 + uSlosh * 0.32 + uTurbulence * 0.38 + max(0.0, vWaveCrest) * 0.28);
+          totalEmissiveRadiance += diffuseColor.rgb * (caustic + churn) + mix(diffuseColor.rgb, uFoamTint, 0.48) * topFoam;
+          `
+        );
+      };
+
       const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
       liquidMesh.position.y = 0.58;
       liquidMesh.scale.y = 0.02;
       group.add(liquidMesh);
 
-      const meniscus = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.725, 0.725, 0.04, 20),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
-      );
-      meniscus.position.y = 0.62;
-      group.add(meniscus);
+      // Subdivided 3D radial wave turbulence surface + expanding concentric splash ripples
+      const meniscusGroup = new THREE.Group();
+      meniscusGroup.position.y = 0.62;
+      const meniscusMat = new THREE.MeshStandardMaterial({
+        color: 0xe0f2fe,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.48,
+        roughness: 0.08,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.86,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      meniscusMat.customProgramCacheKey = () => 'energy-tank-wave-surface-v2';
+      meniscusMat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = liquidUniforms.uTime;
+        shader.uniforms.uSlosh = liquidUniforms.uSlosh;
+        shader.uniforms.uTurbulence = liquidUniforms.uTurbulence;
+        shader.uniforms.uPour = liquidUniforms.uPour;
+        shader.uniforms.uFlowDir = liquidUniforms.uFlowDir;
+        shader.uniforms.uFoamTint = liquidUniforms.uFoamTint;
 
-      const bubbles = [];
-      for (let b = 0; b < 5; b++) {
-        const bm = new THREE.Mesh(bubbleGeo, bubbleMat);
-        const angle = (b / 5) * Math.PI * 2;
-        const rad = 0.2 + (b % 3) * 0.16;
-        bm.position.set(Math.cos(angle) * rad, 0.7 + b * 0.3, Math.sin(angle) * rad);
-        group.add(bm);
-        bubbles.push({ mesh: bm, phase: b * 0.9, speed: 0.55 + (b % 3) * 0.22 });
+        shader.vertexShader = `
+          uniform float uTime;
+          uniform float uSlosh;
+          uniform float uTurbulence;
+          uniform float uPour;
+          uniform float uFlowDir;
+          varying float vWaveH;
+          varying float vRadial;
+        ` + shader.vertexShader;
+
+        shader.vertexShader = shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+          #include <begin_vertex>
+          float r = length(position.xz);
+          float rNorm = clamp(r / 0.722, 0.0, 1.0);
+          vRadial = rNorm;
+          float wallDamp = 1.0 - smoothstep(0.84, 1.0, rNorm) * 0.46;
+          float sw1 = sin(position.x * 4.8 + uTime * 5.4) * cos(position.z * 4.4 - uTime * 4.6);
+          float sw2 = sin((position.x - position.z) * 6.4 - uTime * 7.2) * 0.55;
+          float chop1 = sin(position.x * 9.8 + uTime * 8.6) * cos(position.z * 9.2 - uTime * 7.9);
+          float chop2 = sin((position.x + position.z) * 12.6 - uTime * 11.2) * 0.55;
+          float radialWave = sin(r * 24.0 - uTime * 12.8 * uFlowDir) * exp(-r * 1.45) * (0.01 + uPour * 0.055 + uTurbulence * 0.042);
+          float sloshH = (sw1 + sw2) * (0.012 + uSlosh * 0.068);
+          float turbH = (chop1 + chop2) * (0.004 + uTurbulence * 0.048);
+          float totalWave = (sloshH + turbH + radialWave) * wallDamp;
+          transformed.y += totalWave;
+          vWaveH = totalWave;
+          `
+        );
+
+        shader.fragmentShader = `
+          uniform float uTurbulence;
+          uniform float uPour;
+          uniform vec3 uFoamTint;
+          varying float vWaveH;
+          varying float vRadial;
+        ` + shader.fragmentShader;
+
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <emissivemap_fragment>',
+          `
+          #include <emissivemap_fragment>
+          float crestFoam = smoothstep(0.012, 0.068, vWaveH) * (0.35 + uTurbulence * 0.85);
+          float jetFoam = exp(-vRadial * 3.8) * (uPour * 0.92 + uTurbulence * 0.42);
+          float wallMeniscus = smoothstep(0.80, 1.0, vRadial) * (0.42 + uTurbulence * 0.25);
+          totalEmissiveRadiance += uFoamTint * (crestFoam + jetFoam + wallMeniscus);
+          `
+        );
+      };
+
+      const meniscusDisc = new THREE.Mesh(waveSurfaceGeo, meniscusMat);
+      meniscusDisc.renderOrder = 3;
+      meniscusGroup.add(meniscusDisc);
+
+      const rippleRingMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+      });
+      const rippleRing = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.30, 24), rippleRingMat);
+      rippleRing.rotation.x = -Math.PI / 2;
+      rippleRing.position.y = 0.032;
+      meniscusGroup.add(rippleRing);
+
+      const rippleRing2Mat = new THREE.MeshBasicMaterial({
+        color: 0xe0f2fe, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+      });
+      const rippleRing2 = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.46, 24), rippleRing2Mat);
+      rippleRing2.rotation.x = -Math.PI / 2;
+      rippleRing2.position.y = 0.036;
+      meniscusGroup.add(rippleRing2);
+      group.add(meniscusGroup);
+
+      // Dynamic pouring fluid stream from top injector nozzle down to the liquid surface
+      const pourGeo = new THREE.CylinderGeometry(0.048, 0.088, 1.0, 12);
+      pourGeo.translate(0, -0.5, 0); // anchored at top nozzle, extends downward via scale.y
+      const pourMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const pourStream = new THREE.Mesh(pourGeo, pourMat);
+      pourStream.position.y = 3.28;
+      pourStream.visible = false;
+      group.add(pourStream);
+
+      // GPU-instanced bubble & surface splash droplet particle system (48 particles per tank)
+      // 0..13: continuous ambient rising bubbles
+      // 14..35: turbulent burst bubbles triggered on level changes (plunge-and-rise on fill, vortex on drain)
+      // 36..47: ballistic surface splash droplets during active pouring / turbulence
+      const bubbleCount = 48;
+      const bubbleInstancedMesh = new THREE.InstancedMesh(bubbleGeo, bubbleMat, bubbleCount);
+      bubbleInstancedMesh.frustumCulled = false;
+      bubbleInstancedMesh.renderOrder = 4;
+      this._dummy.position.set(0, 0, 0);
+      this._dummy.scale.setScalar(0);
+      this._dummy.updateMatrix();
+
+      const bubbleParticles = [];
+      for (let b = 0; b < bubbleCount; b++) {
+        bubbleInstancedMesh.setMatrixAt(b, this._dummy.matrix);
+        const kind = b < 14 ? 'ambient' : (b < 36 ? 'burst' : 'splash');
+        const angle = (b * 2.39996) % (Math.PI * 2);
+        const rad = kind === 'ambient' ? 0.14 + ((b * 0.17) % 0.48) : 0.1;
+        bubbleParticles.push({
+          kind,
+          x: Math.cos(angle) * rad,
+          y: 0.68 + (b % 14) * 0.12,
+          z: Math.sin(angle) * rad,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          angle,
+          rad,
+          vr: 0,
+          angVel: (b % 2 === 0 ? 1 : -1) * (0.9 + (b % 5) * 0.25),
+          wobbleFreq: 2.2 + (b % 6) * 0.55,
+          wobbleAmp: 0.025 + (b % 4) * 0.012,
+          phase: b * 0.73,
+          progress: (b % 14) / 14,
+          speed: 0.34 + (b % 5) * 0.11,
+          baseScale: kind === 'ambient' ? (0.48 + (b % 4) * 0.18) : (kind === 'burst' ? (0.42 + (b % 5) * 0.20) : (0.34 + (b % 3) * 0.14)),
+          life: kind === 'ambient' ? 1 : 0,
+          maxLife: 1,
+          delay: 0,
+          buoyancy: 1.4 + (b % 5) * 0.35
+        });
       }
+      bubbleInstancedMesh.instanceMatrix.needsUpdate = true;
+      group.add(bubbleInstancedMesh);
 
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 2.74, 20, 1, true), glassMat);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 2.74, 24, 1, true), glassMat);
       glass.position.y = 1.95;
       glass.renderOrder = 5;
       glass.userData = { kind: 'energyTank', tankIndex: idx };
@@ -821,16 +1150,134 @@ export class ControlRoom3D {
       group.add(plaqueMesh);
 
       this.scene.add(group);
+      const initRatio = 0.15 + idx * 0.15;
       this.tanks.push({
         index: idx, code: cfg.code, group,
         position: new THREE.Vector3(cfg.x, 0, cfg.z),
-        liquidMesh, liquidMat, meniscus, bubbles, beaconMat, activeRingMat, valveWheel, plaque,
+        liquidMesh, liquidMat, liquidUniforms,
+        meniscus: meniscusGroup, meniscusMat,
+        rippleRing, rippleRingMat, rippleRing2, rippleRing2Mat,
+        pourStream, pourMat,
+        bubbleInstancedMesh, bubbleParticles, bubbleCount,
+        beaconMat, activeRingMat, valveWheel, plaque,
         maxLiquidHeight,
-        currentRatio: 0.15 + idx * 0.15,
-        targetRatio: 0.15 + idx * 0.15,
+        currentRatio: initRatio,
+        targetRatio: initRatio,
+        springVel: 0,
+        sloshEnergy: 0,
+        turbulence: 0,
+        flowDir: 1,
+        pourIntensity: 0,
+        ripplePhase: 0,
+        splashEmitTimer: 0,
         stabilized: false, lastDrawnPercent: -1, hitFlash: 0, valveSpinBoost: 0
       });
     });
+  }
+
+  createRadialWaveDiscGeometry(radius, radialSegs = 6, angularSegs = 32) {
+    const THREE = this.THREE;
+    const positions = [0, 0, 0];
+    const normals = [0, 1, 0];
+    const uvs = [0.5, 0.5];
+    const indices = [];
+
+    for (let r = 1; r <= radialSegs; r++) {
+      const frac = r / radialSegs;
+      const rad = radius * frac;
+      for (let a = 0; a < angularSegs; a++) {
+        const theta = (a / angularSegs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        positions.push(cosT * rad, 0, sinT * rad);
+        normals.push(0, 1, 0);
+        uvs.push(0.5 + cosT * frac * 0.5, 0.5 + sinT * frac * 0.5);
+      }
+    }
+
+    // Inner center fan (+Y upward CCW winding)
+    for (let a = 0; a < angularSegs; a++) {
+      const curr = 1 + a;
+      const next = 1 + ((a + 1) % angularSegs);
+      indices.push(0, next, curr);
+    }
+
+    // Concentric radial rings
+    for (let r = 1; r < radialSegs; r++) {
+      const ringStart = 1 + (r - 1) * angularSegs;
+      const nextRingStart = 1 + r * angularSegs;
+      for (let a = 0; a < angularSegs; a++) {
+        const nextA = (a + 1) % angularSegs;
+        const a0 = ringStart + a;
+        const b0 = ringStart + nextA;
+        const c0 = nextRingStart + a;
+        const d0 = nextRingStart + nextA;
+        indices.push(a0, b0, c0);
+        indices.push(b0, d0, c0);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  }
+
+  spawnBubbleBurst(tank, delta) {
+    if (!tank || !tank.bubbleParticles || this.reducedMotion) return;
+    const isFilling = delta >= 0;
+    const mag = Math.min(1.0, Math.abs(delta) * 2.2 + 0.25);
+    const displayHeight = Math.max(0.18, Math.max(tank.currentRatio, tank.targetRatio) * tank.maxLiquidHeight);
+    const surfaceY = 0.58 + displayHeight;
+
+    for (let i = 14; i < 36; i++) {
+      const p = tank.bubbleParticles[i];
+      const idx = i - 14;
+      p.angle = Math.random() * Math.PI * 2;
+      p.delay = (idx / 22) * (0.28 + mag * 0.22);
+      p.maxLife = 1.15 + Math.random() * 1.15;
+      p.life = p.maxLife;
+      p.baseScale = (0.38 + Math.random() * 0.62) * (0.85 + mag * 0.35);
+
+      if (isFilling) {
+        // Plunge downward from the central pour jet, spread outward, then rise buoyantly
+        p.rad = 0.03 + Math.random() * 0.16;
+        p.y = Math.max(0.68, surfaceY - 0.04 - Math.random() * Math.min(0.32, displayHeight * 0.35));
+        p.vy = -(0.55 + Math.random() * (1.2 + mag * 1.35));
+        p.vr = 0.28 + Math.random() * (0.55 + mag * 0.45);
+        p.angVel = (Math.random() > 0.5 ? 1 : -1) * (2.4 + Math.random() * 4.2);
+        p.buoyancy = 1.85 + Math.random() * 1.45;
+      } else {
+        // Draining vortex: bubbles whip inward and downward inside the fluid column
+        p.rad = 0.24 + Math.random() * 0.40;
+        p.y = 0.68 + Math.random() * Math.max(0.12, displayHeight - 0.14);
+        p.vy = -(0.35 + Math.random() * (0.75 + mag * 0.7));
+        p.vr = -(0.22 + Math.random() * 0.42);
+        p.angVel = 5.2 + Math.random() * 4.8;
+        p.buoyancy = 0.9 + Math.random() * 0.85;
+      }
+    }
+
+    // Immediate surface splash burst when filling strongly
+    if (isFilling && mag > 0.3) {
+      for (let i = 36; i < 44; i++) {
+        const s = tank.bubbleParticles[i];
+        const ang = Math.random() * Math.PI * 2;
+        const speed = 0.35 + Math.random() * (0.65 + mag * 0.45);
+        s.x = Math.cos(ang) * (0.04 + Math.random() * 0.12);
+        s.z = Math.sin(ang) * (0.04 + Math.random() * 0.12);
+        s.y = surfaceY + 0.03;
+        s.vx = Math.cos(ang) * speed;
+        s.vz = Math.sin(ang) * speed;
+        s.vy = 0.95 + Math.random() * (1.15 + mag * 0.85);
+        s.baseScale = 0.28 + Math.random() * 0.32;
+        s.maxLife = 0.55 + Math.random() * 0.35;
+        s.life = s.maxLife;
+        s.delay = Math.random() * 0.12;
+      }
+    }
   }
 
   buildPipeNetwork() {
@@ -997,12 +1444,29 @@ export class ControlRoom3D {
     this.laserImpactRing.visible = true;
     tank.hitFlash = 1.0;
     tank.valveSpinBoost = 11.0;
+    tank.sloshEnergy = Math.min(1.4, tank.sloshEnergy + 0.28);
+    tank.turbulence = Math.min(1.6, tank.turbulence + 0.42);
+    this.spawnBubbleBurst(tank, 0.28);
   }
 
   setTankLevel(tankIndex, ratio, stabilized = false) {
     const tank = this.tanks[tankIndex % 4];
     if (!tank) return;
-    tank.targetRatio = Math.max(0, Math.min(1, ratio));
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const delta = clamped - tank.targetRatio;
+    if (Math.abs(delta) > 0.005) {
+      // Excite fluid slosh, 3D wave turbulence, bubble bursts, and pouring stream
+      tank.flowDir = delta >= 0 ? 1 : -1;
+      tank.sloshEnergy = Math.min(1.5, tank.sloshEnergy + 0.38 + Math.abs(delta) * 1.45);
+      tank.turbulence = Math.min(1.65, tank.turbulence + 0.52 + Math.abs(delta) * 1.6);
+      tank.ripplePhase = 0.01;
+      if (delta > 0) {
+        tank.pourIntensity = Math.min(1.0, 0.58 + delta * 1.35);
+      }
+      tank.valveSpinBoost = Math.min(14, tank.valveSpinBoost + Math.abs(delta) * 18);
+      this.spawnBubbleBurst(tank, delta);
+    }
+    tank.targetRatio = clamped;
     tank.stabilized = stabilized;
     this.updateMainConsoleDisplay(tankIndex % 4, Math.round(tank.targetRatio * 100), stabilized);
   }
@@ -1020,6 +1484,14 @@ export class ControlRoom3D {
     this.tanks.forEach((tank) => {
       tank.targetRatio = 0.15;
       tank.stabilized = false;
+      tank.turbulence = 0;
+      tank.sloshEnergy = 0;
+      tank.pourIntensity = 0;
+      if (tank.bubbleParticles) {
+        for (let i = 14; i < tank.bubbleParticles.length; i++) {
+          tank.bubbleParticles[i].life = 0;
+        }
+      }
     });
     this.setActiveTank(0);
   }
@@ -1031,7 +1503,12 @@ export class ControlRoom3D {
 
   triggerSuccessEffect(tankIndex) {
     const idx = tankIndex % 4;
-    if (this.tanks[idx]) this.tanks[idx].stabilized = true;
+    const tank = this.tanks[idx];
+    if (tank) {
+      tank.stabilized = true;
+      tank.turbulence = Math.min(1.5, tank.turbulence + 0.55);
+      this.spawnBubbleBurst(tank, 0.4);
+    }
     this.pipePulseTimer = 2.6;
     this.spawnConfettiBurst(idx);
     this.deskButtons.forEach((b, i) => { b.press = 0.85 - i * 0.08; });
@@ -1046,8 +1523,14 @@ export class ControlRoom3D {
     if (enabled) {
       this.pipePulseTimer = 6.0;
       this.tanks.forEach((t) => {
+        const delta = Math.max(0.25, 1.0 - t.currentRatio);
         t.targetRatio = 1.0;
         t.stabilized = true;
+        t.flowDir = 1;
+        t.sloshEnergy = Math.min(1.4, t.sloshEnergy + 0.65);
+        t.turbulence = Math.min(1.5, t.turbulence + 0.85);
+        t.pourIntensity = 0.9;
+        this.spawnBubbleBurst(t, delta);
       });
       this.spawnConfettiBurst(-1);
     }
@@ -1066,15 +1549,64 @@ export class ControlRoom3D {
     }
   }
 
+  setLiquidTheme(themeId = 'classic', animatePulse = true) {
+    const key = LIQUID_THEMES[themeId] ? themeId : 'classic';
+    this.liquidTheme = key;
+    const palette = this._themeColors[key];
+
+    if (this.bubbleMat && palette) {
+      this.bubbleMat.color.copy(palette.bubbleColor);
+      this.bubbleMat.emissive.copy(palette.bubbleEmissive);
+    }
+
+    this.tanks.forEach((tank) => {
+      if (tank.liquidUniforms && tank.liquidUniforms.uFoamTint && palette) {
+        tank.liquidUniforms.uFoamTint.value.copy(palette.foam);
+      }
+      if (tank.rippleRing2Mat && palette) {
+        tank.rippleRing2Mat.color.copy(palette.accent);
+      }
+      tank.lastDrawnPercent = -1;
+      if (animatePulse && !this.reducedMotion) {
+        tank.sloshEnergy = Math.min(1.3, tank.sloshEnergy + 0.42);
+        tank.turbulence = Math.min(1.4, tank.turbulence + 0.58);
+        tank.ripplePhase = 0.01;
+        this.spawnBubbleBurst(tank, 0.32);
+      }
+    });
+
+    const active = this.tanks[this.activeTankIndex];
+    if (active) {
+      this.updateMainConsoleDisplay(this.activeTankIndex, Math.round(active.targetRatio * 100), active.stabilized);
+    }
+  }
+
   updateMainConsoleDisplay(tankIndex, percent, stabilized) {
     if (!this.mainDisplay) return;
     const title = TANK_NAMES[tankIndex] ? TANK_NAMES[tankIndex].toUpperCase() : 'CENTRAL';
-    const color = stabilized || percent >= 75 ? '#10b981' : percent >= 35 ? '#f59e0b' : '#ef4444';
+    const themeCfg = LIQUID_THEMES[this.liquidTheme] || LIQUID_THEMES.classic;
+    const color = themeCfg.consoleHex
+      ? themeCfg.consoleHex
+      : (stabilized || percent >= 75 ? '#10b981' : percent >= 35 ? '#f59e0b' : '#ef4444');
     this.drawConsoleDisplay(this.mainDisplay.ctx, title, percent, color);
     this.mainDisplay.tex.needsUpdate = true;
   }
 
   getLiquidColor(ratio, stabilized, outColor) {
+    if (this.liquidTheme !== 'classic' && this._themeColors[this.liquidTheme]) {
+      const p = this._themeColors[this.liquidTheme];
+      if (stabilized) {
+        outColor.copy(p.high).lerp(p.stabilized, 0.65);
+        return outColor;
+      }
+      if (ratio < 0.5) {
+        outColor.copy(p.low).lerp(p.mid, ratio / 0.5);
+      } else {
+        outColor.copy(p.mid).lerp(p.high, (ratio - 0.5) / 0.5);
+      }
+      return outColor;
+    }
+
     if (stabilized) {
       outColor.copy(this._colorCyan).lerp(this._colorGreen, 0.45);
       return outColor;
@@ -1103,43 +1635,275 @@ export class ControlRoom3D {
 
     this.tanks.forEach((tank, idx) => {
       const prevRatio = tank.currentRatio;
-      tank.currentRatio = THREE.MathUtils.damp(tank.currentRatio, tank.targetRatio, 6.0, dt);
-      const displayHeight = Math.max(0.02, tank.currentRatio * tank.maxLiquidHeight);
-      tank.liquidMesh.scale.y = displayHeight;
-      tank.meniscus.position.y = 0.58 + displayHeight;
-      tank.meniscus.visible = tank.currentRatio > 0.015;
 
-      const vel = tank.currentRatio - prevRatio;
-      if (Math.abs(vel) > 0.0004) tank.valveWheel.rotation.z -= vel * 18;
+      // Second-order spring-damped fluid kinematics for smooth weight & gentle surface bounce
+      if (this.reducedMotion) {
+        tank.currentRatio = THREE.MathUtils.damp(tank.currentRatio, tank.targetRatio, 7.0, dt);
+        tank.springVel = 0;
+        tank.sloshEnergy = 0;
+        tank.turbulence = 0;
+      } else {
+        const stiffness = 34.0;
+        const damping = 9.2;
+        const force = (tank.targetRatio - tank.currentRatio) * stiffness;
+        tank.springVel += (force - tank.springVel * damping) * dt;
+        tank.currentRatio = Math.max(0, Math.min(1.02, tank.currentRatio + tank.springVel * dt));
+        if (Math.abs(tank.targetRatio - tank.currentRatio) < 0.0008 && Math.abs(tank.springVel) < 0.002) {
+          tank.currentRatio = tank.targetRatio;
+          tank.springVel = 0;
+        }
+      }
+
+      const clampedVisualRatio = Math.max(0, Math.min(1.0, tank.currentRatio));
+      const vel = (tank.currentRatio - prevRatio) / Math.max(dt, 0.001);
+      const absVel = Math.abs(vel);
+
+      // Update fluid slosh energy, wave turbulence, and shader uniforms
+      tank.sloshEnergy = Math.max(
+        THREE.MathUtils.damp(tank.sloshEnergy, 0, 2.2, dt),
+        Math.min(1.35, absVel * 0.98)
+      );
+      tank.turbulence = Math.max(
+        THREE.MathUtils.damp(tank.turbulence, 0, 1.85, dt),
+        Math.min(1.5, absVel * 1.18 + tank.pourIntensity * 0.65)
+      );
+
+      const displayHeight = Math.max(0.02, clampedVisualRatio * tank.maxLiquidHeight);
+      tank.liquidMesh.scale.y = displayHeight;
+
+      const themeCfg = LIQUID_THEMES[this.liquidTheme] || LIQUID_THEMES.classic;
+      const themeAccent = (this._themeColors[this.liquidTheme] || this._themeColors.classic).accent;
+
+      // Pouring liquid stream from top nozzle down to surface while filling
+      const surfaceY = 0.58 + displayHeight;
+      const isActivelyFilling = (tank.targetRatio - tank.currentRatio) > 0.015 || vel > 0.08;
+      tank.pourIntensity = THREE.MathUtils.damp(tank.pourIntensity, isActivelyFilling ? 0.95 : 0, isActivelyFilling ? 12 : 7, dt);
+      if (tank.pourIntensity > 0.03 && surfaceY < 3.22 && !this.reducedMotion) {
+        const streamLen = Math.max(0.05, 3.28 - surfaceY);
+        const pulseW = 0.85 + Math.sin(elapsed * 26 + idx) * 0.18;
+        tank.pourStream.visible = true;
+        tank.pourStream.scale.set(pulseW * tank.pourIntensity, streamLen, pulseW * tank.pourIntensity);
+        tank.pourMat.opacity = tank.pourIntensity * 0.76;
+        tank.pourMat.color.copy(tank.liquidMat.color).lerp(themeAccent, 0.35);
+      } else {
+        tank.pourStream.visible = false;
+      }
+
+      if (tank.liquidUniforms) {
+        tank.liquidUniforms.uTime.value = elapsed + idx * 1.37;
+        tank.liquidUniforms.uSlosh.value = this.reducedMotion ? 0 : tank.sloshEnergy;
+        tank.liquidUniforms.uTurbulence.value = this.reducedMotion ? 0 : tank.turbulence;
+        tank.liquidUniforms.uFillRate.value = Math.max(-1.8, Math.min(2.2, vel));
+        tank.liquidUniforms.uFillHeight.value = displayHeight;
+        tank.liquidUniforms.uPour.value = this.reducedMotion ? 0 : tank.pourIntensity;
+        tank.liquidUniforms.uFlowDir.value = tank.flowDir;
+      }
+
+      // Dynamic floating 3D wave surface with subtle slosh tilt & expanding splash ripples
+      tank.meniscus.position.y = surfaceY;
+      tank.meniscus.visible = clampedVisualRatio > 0.012;
+      if (!this.reducedMotion) {
+        const tiltAmp = 0.014 + tank.sloshEnergy * 0.082 + tank.turbulence * 0.032;
+        tank.meniscus.rotation.x = Math.sin(elapsed * 5.2 + idx) * tiltAmp;
+        tank.meniscus.rotation.z = Math.cos(elapsed * 4.4 + idx * 1.7) * tiltAmp;
+      }
+
+      if ((tank.sloshEnergy > 0.06 || tank.turbulence > 0.12) && clampedVisualRatio > 0.02 && !this.reducedMotion) {
+        const rippleRate = 1.9 + tank.sloshEnergy * 1.5 + tank.turbulence * 1.1;
+        tank.ripplePhase = (tank.ripplePhase + dt * rippleRate) % 1.0;
+        const r1 = 0.35 + tank.ripplePhase * 1.7;
+        const r2 = 0.35 + ((tank.ripplePhase + 0.5) % 1.0) * 1.5;
+        const rippleStrength = Math.min(1.0, tank.sloshEnergy * 0.72 + tank.turbulence * 0.45);
+        tank.rippleRing.scale.setScalar(Math.min(2.15, r1));
+        tank.rippleRingMat.opacity = (1 - tank.ripplePhase) * rippleStrength * 0.82;
+        tank.rippleRing2.scale.setScalar(Math.min(1.7, r2));
+        tank.rippleRing2Mat.opacity = (1 - ((tank.ripplePhase + 0.5) % 1.0)) * rippleStrength * 0.62;
+      } else {
+        tank.rippleRingMat.opacity = THREE.MathUtils.damp(tank.rippleRingMat.opacity, 0, 8, dt);
+        tank.rippleRing2Mat.opacity = THREE.MathUtils.damp(tank.rippleRing2Mat.opacity, 0, 8, dt);
+      }
+
+      if (absVel > 0.02) tank.valveWheel.rotation.z -= vel * dt * 16;
       if (tank.valveSpinBoost > 0.05) {
         tank.valveWheel.rotation.z -= tank.valveSpinBoost * dt;
         tank.valveSpinBoost = THREE.MathUtils.damp(tank.valveSpinBoost, 0, 5.5, dt);
       }
       if (tank.hitFlash > 0.005) tank.hitFlash = THREE.MathUtils.damp(tank.hitFlash, 0, 7.5, dt);
 
-      this.getLiquidColor(tank.currentRatio, tank.stabilized, this._colorA);
+      this.getLiquidColor(clampedVisualRatio, tank.stabilized, this._colorA);
       if (this.errorFlashTimer > 0 && idx === this.activeTankIndex) {
         this._colorA.lerp(this._colorAmber, 0.65);
       }
       tank.liquidMat.color.lerp(this._colorA, Math.min(1, dt * 8));
       tank.liquidMat.emissive.copy(tank.liquidMat.color);
-      tank.liquidMat.emissiveIntensity = 0.55 + tank.hitFlash * 1.15;
+      tank.liquidMat.emissiveIntensity = 0.52 + themeCfg.emissiveBoost + tank.hitFlash * 1.15 + tank.sloshEnergy * 0.22 + tank.turbulence * 0.14;
+      tank.meniscusMat.color.copy(tank.liquidMat.color).lerp(themeAccent, 0.42);
+      tank.meniscusMat.emissive.copy(tank.liquidMat.color);
+      tank.meniscusMat.emissiveIntensity = 0.42 + themeCfg.emissiveBoost * 0.8 + tank.turbulence * 0.36;
       tank.beaconMat.color.copy(tank.liquidMat.color);
       tank.beaconMat.emissive.copy(tank.liquidMat.color);
-      tank.beaconMat.emissiveIntensity = 0.8 + tank.hitFlash * 1.4;
+      tank.beaconMat.emissiveIntensity = 0.8 + themeCfg.emissiveBoost * 0.6 + tank.hitFlash * 1.4;
 
       const targetRingOp = idx === this.activeTankIndex && !this.victoryMode ? 0.78 + Math.sin(elapsed * 4) * 0.16 : (this.victoryMode ? 0.65 : 0.0);
       tank.activeRingMat.opacity = THREE.MathUtils.damp(tank.activeRingMat.opacity, targetRingOp, 7, dt);
       tank.activeRingMat.color.copy(this.victoryMode ? this._colorGold : tank.liquidMat.color);
 
-      tank.bubbles.forEach((b) => {
-        if (tank.currentRatio < 0.06) { b.mesh.visible = false; return; }
-        b.mesh.visible = true;
-        const cycle = ((elapsed * b.speed + b.phase) % 1);
-        b.mesh.position.y = 0.64 + cycle * Math.max(0.1, displayHeight - 0.14);
-      });
+      // Update GPU-instanced bubble & surface splash particle simulation (zero per-frame GC)
+      const bMesh = tank.bubbleInstancedMesh;
+      const particles = tank.bubbleParticles;
+      const minY = 0.64;
+      const maxSubmergedY = Math.max(minY + 0.04, surfaceY - 0.03);
+      const fluidSpan = Math.max(0.06, maxSubmergedY - minY);
+      const showLiquidParticles = clampedVisualRatio > 0.035;
 
-      const pct = Math.round(tank.currentRatio * 100);
+      // Emit continuous surface splash droplets during active pouring or strong turbulence
+      if (!this.reducedMotion && showLiquidParticles && (tank.pourIntensity > 0.16 || tank.turbulence > 0.48)) {
+        tank.splashEmitTimer -= dt;
+        if (tank.splashEmitTimer <= 0) {
+          tank.splashEmitTimer = 0.045 + Math.random() * 0.045;
+          for (let sIdx = 36; sIdx < tank.bubbleCount; sIdx++) {
+            const sp = particles[sIdx];
+            if (sp.life <= 0) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 0.32 + Math.random() * (0.58 + tank.turbulence * 0.38);
+              sp.x = Math.cos(ang) * (0.04 + Math.random() * 0.11);
+              sp.z = Math.sin(ang) * (0.04 + Math.random() * 0.11);
+              sp.y = surfaceY + 0.025;
+              sp.vx = Math.cos(ang) * spd;
+              sp.vz = Math.sin(ang) * spd;
+              sp.vy = 0.85 + Math.random() * (1.1 + tank.pourIntensity * 0.85 + tank.turbulence * 0.45);
+              sp.baseScale = 0.24 + Math.random() * 0.28;
+              sp.maxLife = 0.48 + Math.random() * 0.34;
+              sp.life = sp.maxLife;
+              sp.delay = 0;
+              break;
+            }
+          }
+        }
+      }
+
+      const turbBoost = 1.0 + tank.sloshEnergy * 1.9 + tank.turbulence * 1.65 + Math.max(0, vel) * 1.3;
+      for (let i = 0; i < tank.bubbleCount; i++) {
+        const p = particles[i];
+        let visible = false;
+        let px = 0, py = 0, pz = 0;
+        let sx = 0, sy = 0, sz = 0;
+
+        if (p.kind === 'ambient') {
+          if (showLiquidParticles && (!this.reducedMotion || i < 6)) {
+            visible = true;
+            const rate = this.reducedMotion ? p.speed * 0.45 : p.speed * turbBoost;
+            p.progress = (p.progress + dt * rate) % 1.0;
+            const swirlSpeed = this.reducedMotion ? 0.25 : (1.1 + tank.turbulence * 2.4) * tank.flowDir;
+            p.angle += dt * (p.angVel * 0.45 + swirlSpeed);
+            const wobble = this.reducedMotion ? 0 : Math.sin(elapsed * p.wobbleFreq + p.phase) * p.wobbleAmp * (1 + tank.turbulence * 1.2);
+            const r = Math.min(0.64, Math.max(0.06, p.rad * (0.86 + Math.sin(p.progress * Math.PI) * 0.24) + wobble));
+            px = Math.cos(p.angle) * r;
+            pz = Math.sin(p.angle) * r;
+            py = minY + p.progress * fluidSpan;
+            // Bubbles expand slightly near top & briefly flatten/pop right at the meniscus
+            const depthGrow = 0.72 + p.progress * 0.52;
+            const popPulse = p.progress > 0.90 ? (1.0 - (p.progress - 0.90) / 0.10) * 1.25 : 1.0;
+            const s = p.baseScale * depthGrow * Math.min(1.0, p.progress * 7.0) * popPulse;
+            const stretch = this.reducedMotion ? 1.0 : (1.0 + Math.min(0.32, tank.turbulence * 0.16));
+            sx = s / Math.sqrt(stretch);
+            sy = s * stretch;
+            sz = sx;
+          }
+        } else if (p.kind === 'burst') {
+          if (showLiquidParticles && !this.reducedMotion && p.life > 0) {
+            if (p.delay > 0) {
+              p.delay -= dt;
+            } else {
+              p.life -= dt;
+              // Buoyancy lifts plunged bubbles back up; horizontal drag + angular turbulence swirl
+              p.vy += p.buoyancy * dt;
+              p.vy *= Math.max(0.0, 1.0 - 1.35 * dt);
+              p.vr *= Math.max(0.0, 1.0 - 2.1 * dt);
+              p.rad = Math.max(0.04, Math.min(0.65, p.rad + p.vr * dt));
+              p.angle += p.angVel * dt * (1.0 + tank.turbulence * 0.65);
+              p.y += p.vy * dt;
+
+              // Bounce gently off tank floor, pop cleanly at liquid surface
+              if (p.y < minY) {
+                p.y = minY;
+                p.vy = Math.abs(p.vy) * 0.35 + 0.35;
+              }
+              if (p.y >= maxSubmergedY) {
+                p.y = maxSubmergedY;
+                p.life = Math.min(p.life, 0.08);
+              }
+
+              if (p.life > 0) {
+                visible = true;
+                const lifeRatio = p.life / p.maxLife;
+                const fadeIn = Math.min(1.0, (1.0 - lifeRatio) * 8.0);
+                const fadeOut = Math.min(1.0, lifeRatio * 4.5);
+                const wobble = Math.sin(elapsed * (p.wobbleFreq * 1.4) + p.phase) * p.wobbleAmp * 1.6;
+                const r = Math.min(0.65, Math.max(0.03, p.rad + wobble));
+                px = Math.cos(p.angle) * r;
+                pz = Math.sin(p.angle) * r;
+                py = p.y;
+                const s = p.baseScale * fadeIn * fadeOut * (0.85 + (1.0 - lifeRatio) * 0.35);
+                const stretch = 1.0 + Math.min(0.42, Math.abs(p.vy) * 0.18);
+                sx = s / Math.sqrt(stretch);
+                sy = s * stretch;
+                sz = sx;
+              }
+            }
+          }
+        } else {
+          // Ballistic surface splash droplets
+          if (showLiquidParticles && !this.reducedMotion && p.life > 0) {
+            if (p.delay > 0) {
+              p.delay -= dt;
+            } else {
+              p.life -= dt;
+              p.vy -= 6.8 * dt;
+              p.x += p.vx * dt;
+              p.z += p.vz * dt;
+              p.y += p.vy * dt;
+              const distSq = p.x * p.x + p.z * p.z;
+              if (distSq > 0.67 * 0.67) {
+                const invD = 0.67 / Math.sqrt(distSq);
+                p.x *= invD;
+                p.z *= invD;
+                p.vx *= -0.35;
+                p.vz *= -0.35;
+              }
+              if (p.y < surfaceY - 0.02 || p.y > 3.24) {
+                p.life = 0;
+              }
+              if (p.life > 0) {
+                visible = true;
+                const fade = Math.min(1.0, (p.life / p.maxLife) * 3.0);
+                px = p.x;
+                py = p.y;
+                pz = p.z;
+                const s = p.baseScale * fade;
+                const stretch = 1.0 + Math.min(0.55, Math.abs(p.vy) * 0.22);
+                sx = s / Math.sqrt(stretch);
+                sy = s * stretch;
+                sz = sx;
+              }
+            }
+          }
+        }
+
+        if (visible) {
+          this._dummy.position.set(px, py, pz);
+          this._dummy.rotation.set(0, 0, 0);
+          this._dummy.scale.set(sx, sy, sz);
+        } else {
+          this._dummy.position.set(0, -10, 0);
+          this._dummy.scale.setScalar(0);
+        }
+        this._dummy.updateMatrix();
+        bMesh.setMatrixAt(i, this._dummy.matrix);
+      }
+      bMesh.instanceMatrix.needsUpdate = true;
+
+      const pct = Math.round(clampedVisualRatio * 100);
       if (pct !== tank.lastDrawnPercent) {
         tank.lastDrawnPercent = pct;
         const hex = '#' + tank.liquidMat.color.getHexString();
@@ -1232,6 +1996,30 @@ export class ControlRoom3D {
   }
 
   startLoop() {
+    const afterDraw = (cb) => {
+      const gl = this.renderer && this.renderer.getContext();
+      if (gl && typeof gl.fenceSync === 'function') {
+        const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const poll = () => {
+          if (this.isDisposed) {
+            if (sync) gl.deleteSync(sync);
+            return;
+          }
+          const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (st === gl.UNSIGNALED) {
+            this.frameId = window.setTimeout(poll, 5);
+          } else {
+            if (sync) gl.deleteSync(sync);
+            this.frameId = window.setTimeout(cb, 80);
+          }
+        };
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+
     const tick = () => {
       if (this.isDisposed || !this.renderer) return;
       try {
@@ -1240,7 +2028,7 @@ export class ControlRoom3D {
         this.update(delta, elapsed);
         this.renderer.render(this.scene, this.camera);
         if (this.isSoftwareGl) {
-          this.frameId = window.setTimeout(tick, 65);
+          afterDraw(tick);
         } else {
           this.frameId = requestAnimationFrame(tick);
         }
